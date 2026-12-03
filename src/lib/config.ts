@@ -1,3 +1,30 @@
 export const NAMESPACE = process.env.WC_WEB_NAMESPACE || "wc";
 export const CRONJOB = process.env.WC_WEB_CRONJOB || "wc-harness";
-export const STATE_DIR = process.env.WC_WEB_STATE_DIR || ".state";
+
+export interface DatabaseConfig {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+}
+
+/** The database fields are validated at first use, not at module load. */
+export function databaseConfig(): DatabaseConfig {
+  const host = process.env.DATABASE_HOST;
+  const portRaw = process.env.DATABASE_PORT;
+  const database = process.env.DATABASE_NAME;
+  const user = process.env.DATABASE_APP_USERNAME;
+  const password = process.env.DATABASE_APP_PASSWORD;
+  if (!host || !portRaw || !database || !user || !password) {
+    // @TODO remove: POC fail-closed; target is a degraded UI, not a crash.
+    throw new Error(
+      "DATABASE_HOST, DATABASE_PORT, DATABASE_NAME, DATABASE_APP_USERNAME and DATABASE_APP_PASSWORD are required",
+    );
+  }
+  const port = Number(portRaw);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("DATABASE_PORT must be an integer between 1 and 65535");
+  }
+  return { host, port, database, user, password };
+}

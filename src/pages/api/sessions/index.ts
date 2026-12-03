@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 
-import { createRun, messageOf, reconcile } from "@/lib/runs";
+import { createRun, messageOf } from "@/lib/runs";
+import { listRuns } from "@/lib/store";
 
 export const prerender = false;
 
@@ -16,7 +17,7 @@ function json(body: unknown, status = 200): Response {
 
 export const GET: APIRoute = async () => {
   try {
-    return json({ runs: await reconcile() });
+    return json({ runs: await listRuns() });
   } catch (err) {
     return json({ error: messageOf(err) }, 500);
   }

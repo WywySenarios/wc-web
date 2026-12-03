@@ -1,80 +1,90 @@
-import {
-  appendFile,
-  mkdir,
-  readFile,
-  readdir,
-  rename,
-  writeFile,
-} from "node:fs/promises";
-import { join } from "node:path";
-
-import { STATE_DIR } from "@/lib/config";
+import { query } from "@/lib/db";
 import { isValidRunId } from "@/lib/session";
-import { parseLine, type HarnessEvent, type RunMeta } from "@/lib/types";
+import type { HarnessEvent, RunMeta, RunStatus } from "@/lib/types";
 
-function runDir(id: string): string {
+export type StoredEvent = HarnessEvent & { seq: number };
+
+interface SessionRow {
+  id: string;
+  status: RunStatus;
+  created_at: Date | string;
+  finished_at: Date | string | null;
+}
+
+interface EventRow {
+  seq: number;
+  type: string;
+  payload: unknown;
+}
+
+const MAX_RUNS = 1000;
+
+function iso(value: Date | string): string {
+  return value instanceof Date
+    ? value.toISOString()
+    : new Date(value).toISOString();
+}
+
+function toMeta(row: SessionRow): RunMeta {
+  return {
+    id: row.id,
+    createdAt: iso(row.created_at),
+    status: row.status,
+    finishedAt: row.finished_at == null ? undefined : iso(row.finished_at),
+  };
+}
+
+function requireId(id: string): string {
   if (!isValidRunId(id)) throw new Error(`invalid run id: ${id}`);
-  return join(STATE_DIR, id);
+  return id;
 }
 
-async function ensureDir(dir: string): Promise<void> {
-  await mkdir(dir, { recursive: true, mode: 0o700 });
-}
-
-export async function writeMeta(meta: RunMeta): Promise<void> {
-  const dir = runDir(meta.id);
-  await ensureDir(dir);
-  const target = join(dir, "meta.json");
-  const tmp = `${target}.tmp`;
-  await writeFile(tmp, `${JSON.stringify(meta, null, 2)}\n`, { mode: 0o600 });
-  await rename(tmp, target);
+export async function listRuns(limit = 100): Promise<RunMeta[]> {
+  const bounded = Math.min(Math.max(Math.trunc(limit), 1), MAX_RUNS);
+  const result = await query<SessionRow>(
+    `SELECT id, status, created_at, finished_at
+       FROM sessions
+      ORDER BY created_at DESC
+      LIMIT $1`,
+    [bounded],
+  );
+  return result.rows.map(toMeta);
 }
 
 export async function readMeta(id: string): Promise<RunMeta | null> {
-  try {
-    return JSON.parse(
-      await readFile(join(runDir(id), "meta.json"), "utf8"),
-    ) as RunMeta;
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw err;
-  }
-}
-
-export async function listRuns(): Promise<RunMeta[]> {
-  await ensureDir(STATE_DIR);
-  const entries = await readdir(STATE_DIR, { withFileTypes: true });
-  const runs: RunMeta[] = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory() || !isValidRunId(entry.name)) continue;
-    const meta = await readMeta(entry.name);
-    if (meta) runs.push(meta);
-  }
-  return runs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-}
-
-export async function appendEvent(
-  id: string,
-  event: HarnessEvent,
-): Promise<void> {
-  const dir = runDir(id);
-  await ensureDir(dir);
-  await appendFile(
-    join(dir, "transcript.jsonl"),
-    `${JSON.stringify(event)}\n`,
-    { mode: 0o600 },
+  const result = await query<SessionRow>(
+    `SELECT id, status, created_at, finished_at
+       FROM sessions
+      WHERE id = $1`,
+    [requireId(id)],
   );
+  const row = result.rows[0];
+  return row ? toMeta(row) : null;
 }
 
-export async function readEvents(id: string): Promise<HarnessEvent[]> {
-  try {
-    const data = await readFile(join(runDir(id), "transcript.jsonl"), "utf8");
-    return data.split("\n").flatMap((line) => {
-      const event = parseLine(line);
-      return event ? [event] : [];
-    });
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw err;
-  }
+export async function readStatus(id: string): Promise<RunStatus | null> {
+  const result = await query<{ status: RunStatus }>(
+    `SELECT status FROM sessions WHERE id = $1`,
+    [requireId(id)],
+  );
+  return result.rows[0]?.status ?? null;
+}
+
+export async function readEvents(
+  id: string,
+  afterSeq = -1,
+): Promise<StoredEvent[]> {
+  const result = await query<EventRow>(
+    `SELECT seq, type, payload
+       FROM events
+      WHERE session_id = $1 AND seq > $2
+      ORDER BY seq ASC`,
+    [requireId(id), afterSeq],
+  );
+  return result.rows.flatMap((row) => {
+    if (!row.payload || typeof row.payload !== "object") return [];
+    const event = row.payload as HarnessEvent;
+    if (typeof event.type !== "string") return [];
+    return [{ ...event, seq: row.seq }];
+  });
 }

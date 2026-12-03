@@ -11,7 +11,7 @@ const id = Astro.params.id ?? "";
 if (!isValidRunId(id)) return Astro.redirect("/");
 
 const meta = await readMeta(id);
-if (!meta) return new Response("run not found", { status: 404 });
+const status = meta?.status ?? "pending";
 ---
 
 <Main title={id}>
@@ -23,13 +23,15 @@ if (!meta) return new Response("run not found", { status: 404 });
     <header class="space-y-2">
       <div class="flex flex-wrap items-center gap-3">
         <h1 class="font-mono text-lg">{id}</h1>
-        <StatusBadge status={meta.status} />
+        <StatusBadge status={status} />
       </div>
       <p class="text-sm text-muted-foreground">
-        Created {new Date(meta.createdAt).toLocaleString()}
+        {meta
+          ? `Created ${new Date(meta.createdAt).toLocaleString()}`
+          : "Starting…"}
       </p>
     </header>
 
-    <Transcript client:load id={id} initialStatus={meta.status} />
+    <Transcript client:load id={id} initialStatus={status} />
   </main>
 </Main>

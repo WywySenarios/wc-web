@@ -2,7 +2,8 @@
 import RunList from "@/components/RunList";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import Main from "@/layouts/main.astro";
-import { messageOf, reconcile } from "@/lib/runs";
+import { messageOf } from "@/lib/runs";
+import { listRuns } from "@/lib/store";
 import type { RunMeta } from "@/lib/types";
 
 export const prerender = false;
@@ -10,7 +11,7 @@ export const prerender = false;
 let runs: RunMeta[] = [];
 let loadError: string | null = null;
 try {
-  runs = await reconcile();
+  runs = await listRuns();
 } catch (err) {
   loadError = messageOf(err);
 }
