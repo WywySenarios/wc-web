@@ -13,7 +13,6 @@
   "dependencies": {
     "@astrojs/node": "11.1.14",
     "@astrojs/react": "7.1.9",
-    "@kubernetes/client-node": "2.0.2",
     "@types/pg": "8.23.1",
     "astro": "7.4.13",
     "class-variance-authority": "0.7.1",

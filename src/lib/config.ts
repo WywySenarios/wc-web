@@ -1,5 +1,25 @@
-export const NAMESPACE = process.env.WC_WEB_NAMESPACE || "wc";
-export const CRONJOB = process.env.WC_WEB_CRONJOB || "wc-harness";
+export interface EventConfig {
+  url: string;
+  token: string;
+}
+
+export function eventConfig(): EventConfig {
+  const url = process.env.WC_WEB_EVENT_URL;
+  const token = process.env.WC_WEB_EVENT_TOKEN;
+  if (!url || !token) {
+    throw new Error("WC_WEB_EVENT_URL and WC_WEB_EVENT_TOKEN are required");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error("WC_WEB_EVENT_URL must be a valid URL");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("WC_WEB_EVENT_URL must use http or https");
+  }
+  return { url, token };
+}
 
 export interface DatabaseConfig {
   host: string;
@@ -9,7 +29,6 @@ export interface DatabaseConfig {
   password: string;
 }
 
-/** The database fields are validated at first use, not at module load. */
 export function databaseConfig(): DatabaseConfig {
   const host = process.env.DATABASE_HOST;
   const portRaw = process.env.DATABASE_PORT;

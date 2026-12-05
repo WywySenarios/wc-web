@@ -1,13 +1,17 @@
-import { createJobFromCronJob } from "@/lib/kube";
+import { publishRun } from "@/lib/events";
 import { newRunId } from "@/lib/session";
-import { isActive, isTerminal } from "@/lib/status";
-import { listRuns, readEvents, readMeta, type StoredEvent } from "@/lib/store";
-import type { HarnessEvent, RunMeta, RunStatus } from "@/lib/types";
+import { isTerminal } from "@/lib/status";
+import {
+  createSession,
+  finishSession,
+  readEvents,
+  readMeta,
+  type StoredEvent,
+} from "@/lib/store";
+import type { HarnessEvent, RunStatus } from "@/lib/types";
 
-const STALE_AFTER_MS = 900_000;
 const START_TIMEOUT_MS = 60_000;
 const POLL_MS = 500;
-const RUN_LIMIT = 100;
 
 export interface CreateResult {
   status: number;
@@ -28,32 +32,20 @@ export function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** The newest non-stale active run, if any. */
-export async function activeRun(): Promise<RunMeta | null> {
-  const runs = await listRuns(RUN_LIMIT);
-  const now = Date.now();
-  return (
-    runs.find(
-      (run) =>
-        isActive(run.status) &&
-        now - Date.parse(run.createdAt) < STALE_AFTER_MS,
-    ) ?? null
-  );
-}
-
 export async function createRun(): Promise<CreateResult> {
-  const active = await activeRun();
-  if (active) {
-    return {
-      status: 409,
-      body: { error: "a run is already active; wait for it to finish" },
-    };
-  }
-
   const id = newRunId();
+  await createSession(id);
   try {
-    await createJobFromCronJob(id, id);
+    await publishRun(id);
   } catch (err) {
+    try {
+      await finishSession(id, "failed");
+    } catch (cleanupErr) {
+      console.error(
+        `Failed to mark run ${id} failed after a publish error.`,
+        cleanupErr,
+      );
+    }
     return { status: 502, body: { error: messageOf(err) } };
   }
   return { status: 202, body: { id } };

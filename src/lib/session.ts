@@ -1,6 +1,6 @@
 const ID_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
-/** Job names and URL ids share this DNS-1123-like grammar. */
+/** Run ids are URL-safe and valid as the wc-run-id label. */
 export function isValidRunId(id: string): boolean {
   return id.length > 0 && id.length <= 63 && ID_RE.test(id);
 }

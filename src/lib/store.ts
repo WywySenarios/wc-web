@@ -70,6 +70,24 @@ export async function readStatus(id: string): Promise<RunStatus | null> {
   return result.rows[0]?.status ?? null;
 }
 
+/** Insert a session row before its event is published. */
+export async function createSession(id: string): Promise<void> {
+  await query(`INSERT INTO sessions (id, status) VALUES ($1, 'pending')`, [
+    requireId(id),
+  ]);
+}
+
+/** Mark a session terminal after a failed publish or a harness exit. */
+export async function finishSession(
+  id: string,
+  status: RunStatus,
+): Promise<void> {
+  await query(
+    `UPDATE sessions SET status = $2, finished_at = now() WHERE id = $1`,
+    [requireId(id), status],
+  );
+}
+
 export async function readEvents(
   id: string,
   afterSeq = -1,

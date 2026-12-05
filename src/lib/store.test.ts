@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { closePool, query } from "@/lib/db";
-import { listRuns, readEvents, readMeta, readStatus } from "@/lib/store";
+import {
+  createSession,
+  finishSession,
+  listRuns,
+  readEvents,
+  readMeta,
+  readStatus,
+} from "@/lib/store";
 
 const requiredEnv = [
   "DATABASE_HOST",
@@ -71,7 +78,25 @@ describe.skipIf(!enabled)("store", () => {
     expect(events.map((event) => event.seq)).toEqual([1]);
   });
 
+  it("creates and finishes a session", async () => {
+    const created = `ex-created-${Date.now()}`;
+    try {
+      await createSession(created);
+      await expect(readStatus(created)).resolves.toBe("pending");
+      await finishSession(created, "failed");
+      const meta = await readMeta(created);
+      expect(meta).toMatchObject({ id: created, status: "failed" });
+      expect(meta?.finishedAt).toBeTruthy();
+    } finally {
+      await query(`DELETE FROM sessions WHERE id = $1`, [created]);
+    }
+  });
+
   it("rejects an invalid id", async () => {
     await expect(readMeta("../etc")).rejects.toThrow("invalid run id");
+    await expect(createSession("../etc")).rejects.toThrow("invalid run id");
+    await expect(finishSession("../etc", "failed")).rejects.toThrow(
+      "invalid run id",
+    );
   });
 });

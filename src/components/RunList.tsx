@@ -27,7 +27,6 @@ export default function RunList({ initial }: { initial: RunMeta[] }) {
   const [runs, setRuns] = useState<RunMeta[]>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inFlight = busy || runs.some((run) => isActive(run.status));
 
   useEffect(() => {
     if (!runs.some((run) => isActive(run.status))) return;
@@ -60,11 +59,7 @@ export default function RunList({ initial }: { initial: RunMeta[] }) {
         window.location.assign(`/sessions/${data.id}`);
         return;
       }
-      setError(
-        response.status === 409
-          ? "A run is already active."
-          : (data.error ?? `Request failed (${response.status})`),
-      );
+      setError(data.error ?? `Request failed (${response.status})`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Request failed");
     } finally {
@@ -77,10 +72,12 @@ export default function RunList({ initial }: { initial: RunMeta[] }) {
       <CardHeader>
         <CardTitle>Runs</CardTitle>
         <CardDescription>
-          {inFlight ? "One run is active." : "No active run."}
+          {runs.some((run) => isActive(run.status))
+            ? "Runs are in progress."
+            : "Concurrent runs are allowed."}
         </CardDescription>
         <CardAction>
-          <Button onClick={start} disabled={inFlight} size="lg">
+          <Button onClick={start} disabled={busy} size="lg">
             {busy ? <Spinner /> : <Play />}
             Run
           </Button>
