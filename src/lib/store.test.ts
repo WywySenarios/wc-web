@@ -23,26 +23,66 @@ describe.skipIf(!enabled)("store", () => {
   const id = `ex-store-${Date.now()}`;
 
   beforeAll(async () => {
-    await query(`INSERT INTO sessions (id, status) VALUES ($1, 'running')`, [
+    await query(`INSERT INTO sessions (id, status) VALUES ($1, 'active')`, [
       id,
     ]);
-    await query(
-      `INSERT INTO events (session_id, seq, type, payload) VALUES ($1, $2, $3, $4)`,
-      [
-        id,
-        0,
-        "assistant_delta",
-        JSON.stringify({ type: "assistant_delta", text: "ex-he" }),
-      ],
+
+    const first = await query<{ id: string }>(
+      `INSERT INTO events (session_id, seq, type)
+       VALUES ($1, 0, 'assistant_delta') RETURNING id`,
+      [id],
     );
     await query(
-      `INSERT INTO events (session_id, seq, type, payload) VALUES ($1, $2, $3, $4)`,
-      [
-        id,
-        1,
-        "assistant_delta",
-        JSON.stringify({ type: "assistant_delta", text: "ex-llo" }),
-      ],
+      `INSERT INTO event_text (event_id, event_type, body)
+       VALUES ($1, 'assistant_delta', 'ex-he')`,
+      [first.rows[0].id],
+    );
+
+    const second = await query<{ id: string }>(
+      `INSERT INTO events (session_id, seq, type)
+       VALUES ($1, 1, 'assistant_delta') RETURNING id`,
+      [id],
+    );
+    await query(
+      `INSERT INTO event_text (event_id, event_type, body)
+       VALUES ($1, 'assistant_delta', 'ex-llo')`,
+      [second.rows[0].id],
+    );
+
+    const call = await query<{ id: string }>(
+      `INSERT INTO events (session_id, seq, type)
+       VALUES ($1, 2, 'tool_call') RETURNING id`,
+      [id],
+    );
+    await query(
+      `INSERT INTO event_tool_call
+         (event_id, event_type, call_id, name, arguments)
+       VALUES ($1, 'tool_call', 'ex_call', 'bash', '{"command":"ex-cmd"}')`,
+      [call.rows[0].id],
+    );
+
+    const result = await query<{ id: string }>(
+      `INSERT INTO events (session_id, seq, type)
+       VALUES ($1, 3, 'tool_result') RETURNING id`,
+      [id],
+    );
+    await query(
+      `INSERT INTO event_tool_result
+         (event_id, event_type, call_event_id, started_at, exit_code,
+          duration_ms, output, truncated)
+       VALUES ($1, 'tool_result', $2, now(), 0, 5, 'ex-out', false)`,
+      [result.rows[0].id, call.rows[0].id],
+    );
+
+    const end = await query<{ id: string }>(
+      `INSERT INTO events (session_id, seq, type)
+       VALUES ($1, 4, 'turn_end') RETURNING id`,
+      [id],
+    );
+    await query(
+      `INSERT INTO event_turn_end (event_id, event_type, reason)
+       VALUES ($1, 'turn_end', 'answer')`,
+      [end.rows[0].id],
     );
   });
 
@@ -54,9 +94,9 @@ describe.skipIf(!enabled)("store", () => {
   it("reads the session", async () => {
     await expect(readMeta(id)).resolves.toMatchObject({
       id,
-      status: "running",
+      status: "active",
     });
-    await expect(readStatus(id)).resolves.toBe("running");
+    await expect(readStatus(id)).resolves.toBe("active");
   });
 
   it("lists the session", async () => {
@@ -66,16 +106,30 @@ describe.skipIf(!enabled)("store", () => {
 
   it("reads events in order", async () => {
     const events = await readEvents(id);
-    expect(events.map((event) => event.seq)).toEqual([0, 1]);
+    expect(events.map((event) => event.seq)).toEqual([0, 1, 2, 3, 4]);
     expect(events[0]).toMatchObject({
       type: "assistant_delta",
       text: "ex-he",
     });
+    expect(events[2]).toMatchObject({
+      type: "tool_call",
+      id: "ex_call",
+      name: "bash",
+      args: '{"command":"ex-cmd"}',
+    });
+    expect(events[3]).toMatchObject({
+      type: "tool_result",
+      id: "ex_call",
+      name: "bash",
+      exit: 0,
+      output: "ex-out",
+    });
+    expect(events[4]).toMatchObject({ type: "turn_end", reason: "answer" });
   });
 
   it("reads events after a sequence", async () => {
-    const events = await readEvents(id, 0);
-    expect(events.map((event) => event.seq)).toEqual([1]);
+    const events = await readEvents(id, 2);
+    expect(events.map((event) => event.seq)).toEqual([3, 4]);
   });
 
   it("creates and finishes a session", async () => {
@@ -85,8 +139,12 @@ describe.skipIf(!enabled)("store", () => {
       await expect(readStatus(created)).resolves.toBe("pending");
       await finishSession(created, "failed");
       const meta = await readMeta(created);
-      expect(meta).toMatchObject({ id: created, status: "failed" });
-      expect(meta?.finishedAt).toBeTruthy();
+      expect(meta).toMatchObject({
+        id: created,
+        status: "failure",
+        inactivityReason: "failed",
+      });
+      expect(meta?.inactiveSince).toBeTruthy();
     } finally {
       await query(`DELETE FROM sessions WHERE id = $1`, [created]);
     }

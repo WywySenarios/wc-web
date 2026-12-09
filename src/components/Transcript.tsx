@@ -46,8 +46,8 @@ export default function Transcript({
       try {
         const event = JSON.parse(message.data) as HarnessEvent;
         setEvents((current) => [...current, event]);
-        if (event.type === "session_end") {
-          setStatus(event.ok ? "completed" : "failed");
+        if (event.type === "turn_end") {
+          setStatus(event.reason === "answer" ? "idle" : "failure");
           es.close();
         }
         if (event.type === "error") setStreamError(event.message);

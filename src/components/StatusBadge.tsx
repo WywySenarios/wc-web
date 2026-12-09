@@ -3,9 +3,9 @@ import type { RunStatus } from "@/lib/types";
 
 const labels: Record<RunStatus, string> = {
   pending: "Pending",
-  running: "Running",
-  completed: "Completed",
-  failed: "Failed",
+  active: "Active",
+  idle: "Idle",
+  failure: "Failed",
   unknown: "Unknown",
 };
 
@@ -14,17 +14,17 @@ const variants: Record<
   "default" | "secondary" | "destructive" | "outline"
 > = {
   pending: "outline",
-  running: "default",
-  completed: "secondary",
-  failed: "destructive",
+  active: "default",
+  idle: "secondary",
+  failure: "destructive",
   unknown: "outline",
 };
 
 const classes: Record<RunStatus, string> = {
   pending: "",
-  running: "",
-  completed: "border-emerald-500/50 text-emerald-400",
-  failed: "",
+  active: "",
+  idle: "border-emerald-500/50 text-emerald-400",
+  failure: "",
   unknown: "",
 };
 

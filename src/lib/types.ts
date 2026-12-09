@@ -1,15 +1,17 @@
-export type RunStatus =
-  "pending" | "running" | "completed" | "failed" | "unknown";
+export type RunStatus = "pending" | "active" | "idle" | "failure" | "unknown";
+
+export type InactivityReason =
+  "answer" | "failed" | "max_turns" | "interrupted";
 
 export interface RunMeta {
   id: string;
   createdAt: string;
   status: RunStatus;
-  finishedAt?: string;
+  inactiveSince?: string;
+  inactivityReason?: InactivityReason;
 }
 
 export type HarnessEvent =
-  | { type: "session_start"; session_id?: string; model?: string }
   | { type: "assistant_delta"; text: string }
   | { type: "assistant_message"; text: string }
   | { type: "tool_call"; id?: string; name: string; args?: string }
@@ -23,7 +25,7 @@ export type HarnessEvent =
       truncated?: boolean;
     }
   | { type: "error"; message: string }
-  | { type: "session_end"; ok: boolean }
+  | { type: "turn_end"; reason: InactivityReason }
   | { type: "raw"; text: string };
 
 /** Parse one pod-log line into an event. Non-JSON lines become raw events. */

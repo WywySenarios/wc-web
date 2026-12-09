@@ -8,7 +8,7 @@ import {
   readMeta,
   type StoredEvent,
 } from "@/lib/store";
-import type { HarnessEvent, RunStatus } from "@/lib/types";
+import type { HarnessEvent } from "@/lib/types";
 
 const START_TIMEOUT_MS = 60_000;
 const POLL_MS = 500;
@@ -75,38 +75,30 @@ export async function streamRun(
   let sawEnd = false;
   const send = (event: StoredEvent): void => {
     lastSeq = Math.max(lastSeq, event.seq);
-    if (event.type === "session_end") sawEnd = true;
+    if (event.type === "turn_end") sawEnd = true;
     handlers.send(event);
   };
 
   for (const event of await readEvents(id, lastSeq)) send(event);
-
-  if (isTerminal(meta.status)) {
-    finish(meta.status, sawEnd, handlers);
+  if (sawEnd || isTerminal(meta.status)) {
+    handlers.close();
     return;
   }
 
   while (!handlers.signal?.aborted) {
     await sleep(POLL_MS);
     for (const event of await readEvents(id, lastSeq)) send(event);
+    if (sawEnd) {
+      handlers.close();
+      return;
+    }
 
     const current = await readMeta(id);
     if (current && isTerminal(current.status)) {
       for (const event of await readEvents(id, lastSeq)) send(event);
-      finish(current.status, sawEnd, handlers);
+      handlers.close();
       return;
     }
-  }
-  handlers.close();
-}
-
-function finish(
-  status: RunStatus,
-  sawEnd: boolean,
-  handlers: StreamHandlers,
-): void {
-  if (!sawEnd) {
-    handlers.send({ type: "session_end", ok: status === "completed" });
   }
   handlers.close();
 }
