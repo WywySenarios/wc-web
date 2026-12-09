@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 
-import { databaseConfig, eventConfig } from "@/lib/config";
+import { databaseConfig } from "@/lib/config";
 import { query } from "@/lib/db";
 
 export const prerender = false;
@@ -19,7 +19,6 @@ export const GET: APIRoute = async () => {
   try {
     // Validate the runtime config before the pod is marked Ready, so a bad
     // deploy fails the rollout instead of the first user request.
-    eventConfig();
     databaseConfig();
   } catch (err) {
     return json(

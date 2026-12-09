@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closePool, query } from "@/lib/db";
 import {
   createSession,
-  finishSession,
   listRuns,
   readEvents,
   readMeta,
@@ -23,9 +22,11 @@ describe.skipIf(!enabled)("store", () => {
   const id = `ex-store-${Date.now()}`;
 
   beforeAll(async () => {
-    await query(`INSERT INTO sessions (id, status) VALUES ($1, 'active')`, [
-      id,
-    ]);
+    await query(
+      `INSERT INTO sessions (id, status, worker_id, lease_expires_at)
+       VALUES ($1, 'active', 'ex-worker', now() + interval '90 seconds')`,
+      [id],
+    );
 
     const first = await query<{ id: string }>(
       `INSERT INTO events (session_id, seq, type)
@@ -132,19 +133,11 @@ describe.skipIf(!enabled)("store", () => {
     expect(events.map((event) => event.seq)).toEqual([3, 4]);
   });
 
-  it("creates and finishes a session", async () => {
+  it("creates a pending session", async () => {
     const created = `ex-created-${Date.now()}`;
     try {
       await createSession(created);
       await expect(readStatus(created)).resolves.toBe("pending");
-      await finishSession(created, "failed");
-      const meta = await readMeta(created);
-      expect(meta).toMatchObject({
-        id: created,
-        status: "failure",
-        inactivityReason: "failed",
-      });
-      expect(meta?.inactiveSince).toBeTruthy();
     } finally {
       await query(`DELETE FROM sessions WHERE id = $1`, [created]);
     }
@@ -153,8 +146,5 @@ describe.skipIf(!enabled)("store", () => {
   it("rejects an invalid id", async () => {
     await expect(readMeta("../etc")).rejects.toThrow("invalid run id");
     await expect(createSession("../etc")).rejects.toThrow("invalid run id");
-    await expect(finishSession("../etc", "failed")).rejects.toThrow(
-      "invalid run id",
-    );
   });
 });

@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  eventConfig: vi.fn(),
   databaseConfig: vi.fn(),
   query: vi.fn(),
 }));
 
 vi.mock("@/lib/config", () => ({
-  eventConfig: mocks.eventConfig,
   databaseConfig: mocks.databaseConfig,
 }));
 
@@ -21,7 +19,6 @@ async function request(): Promise<Response> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.eventConfig.mockReturnValue({ url: "http://example.test", token: "x" });
   mocks.databaseConfig.mockReturnValue({});
   mocks.query.mockResolvedValue({ rows: [] });
 });
@@ -34,9 +31,9 @@ describe("GET /api/ready", () => {
     await expect(response.json()).resolves.toEqual({ ok: true });
   });
 
-  it("returns 503 when the event config is invalid", async () => {
-    mocks.eventConfig.mockImplementation(() => {
-      throw new Error("WC_WEB_EVENT_URL and WC_WEB_EVENT_TOKEN are required");
+  it("returns 503 when the database config is invalid", async () => {
+    mocks.databaseConfig.mockImplementation(() => {
+      throw new Error("DATABASE_HOST is required");
     });
 
     const response = await request();
@@ -44,7 +41,7 @@ describe("GET /api/ready", () => {
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toEqual({
       ok: false,
-      error: "WC_WEB_EVENT_URL and WC_WEB_EVENT_TOKEN are required",
+      error: "DATABASE_HOST is required",
     });
     expect(mocks.query).not.toHaveBeenCalled();
   });

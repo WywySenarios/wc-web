@@ -1,9 +1,7 @@
-import { publishRun } from "@/lib/events";
 import { newRunId } from "@/lib/session";
 import { isTerminal } from "@/lib/status";
 import {
   createSession,
-  finishSession,
   readEvents,
   readMeta,
   type StoredEvent,
@@ -35,19 +33,6 @@ export function messageOf(err: unknown): string {
 export async function createRun(): Promise<CreateResult> {
   const id = newRunId();
   await createSession(id);
-  try {
-    await publishRun(id);
-  } catch (err) {
-    try {
-      await finishSession(id, "failed");
-    } catch (cleanupErr) {
-      console.error(
-        `Failed to mark run ${id} failed after a publish error.`,
-        cleanupErr,
-      );
-    }
-    return { status: 502, body: { error: messageOf(err) } };
-  }
   return { status: 202, body: { id } };
 }
 

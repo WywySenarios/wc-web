@@ -1,26 +1,3 @@
-export interface EventConfig {
-  url: string;
-  token: string;
-}
-
-export function eventConfig(): EventConfig {
-  const url = process.env.WC_WEB_EVENT_URL;
-  const token = process.env.WC_WEB_EVENT_TOKEN;
-  if (!url || !token) {
-    throw new Error("WC_WEB_EVENT_URL and WC_WEB_EVENT_TOKEN are required");
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new Error("WC_WEB_EVENT_URL must be a valid URL");
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("WC_WEB_EVENT_URL must use http or https");
-  }
-  return { url, token };
-}
-
 export interface DatabaseConfig {
   host: string;
   port: number;

@@ -97,26 +97,11 @@ export async function readStatus(id: string): Promise<RunStatus | null> {
   return result.rows[0]?.status ?? null;
 }
 
-/** Insert a session row before its event is published. */
+/** Insert a pending session row; the insert trigger wakes a worker. */
 export async function createSession(id: string): Promise<void> {
   await query(`INSERT INTO sessions (id, status) VALUES ($1, 'pending')`, [
     requireId(id),
   ]);
-}
-
-/** Roll the session up from a turn reason after a failed publish or exit. */
-export async function finishSession(
-  id: string,
-  reason: InactivityReason,
-): Promise<void> {
-  await query(
-    `UPDATE sessions
-        SET status = CASE WHEN $2 = 'answer' THEN 'idle' ELSE 'failure' END,
-            inactive_since = now(),
-            inactivity_reason = $2
-      WHERE id = $1`,
-    [requireId(id), reason],
-  );
 }
 
 function toEvent(row: EventRow): HarnessEvent {
