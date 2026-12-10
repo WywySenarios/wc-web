@@ -3,3 +3,5 @@ dist
 .astro
 .state
 package-lock.json
+# vendored ShadCN components
+src/components/ui

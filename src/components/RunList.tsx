@@ -104,15 +104,15 @@ export default function RunList({ initial }: { initial: RunMeta[] }) {
             </EmptyHeader>
           </Empty>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="-mx-2 divide-y divide-border">
             {runs.map((run) => (
               <li key={run.id}>
                 <a
                   href={`/sessions/${run.id}`}
-                  className="flex items-center justify-between gap-4 py-3 hover:bg-accent"
+                  className="flex items-center justify-between gap-4 rounded-md px-2 py-3 hover:bg-accent"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-mono text-sm">{run.id}</p>
+                    <p className="code truncate">{run.id}</p>
                     <p className="text-xs text-muted-foreground">
                       {new Date(run.createdAt).toLocaleString()}
                     </p>

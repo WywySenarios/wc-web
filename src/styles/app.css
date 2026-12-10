@@ -1,0 +1,20 @@
+/*
+ * Typography base only. Layout, spacing, and per-use exceptions live inline in
+ * the markup. Buttons use the ShadCN variants as-is; do not override them here.
+ */
+
+html {
+  color-scheme: light;
+}
+
+@layer base {
+  p {
+    @apply text-sm leading-relaxed;
+  }
+}
+
+@layer components {
+  .code {
+    @apply font-mono text-xs;
+  }
+}

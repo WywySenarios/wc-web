@@ -82,47 +82,48 @@ export default function Transcript({
       {entries.map((entry) => {
         if (entry.kind === "message") {
           return (
-            <div
-              key={entry.id}
-              className="whitespace-pre-wrap text-sm leading-relaxed text-foreground"
-            >
+            <p key={entry.id} className="whitespace-pre-wrap">
               {entry.text}
               {entry.streaming && (
                 <span className="ml-0.5 animate-pulse">▍</span>
               )}
-            </div>
+            </p>
           );
         }
         if (entry.kind === "tool") {
           return (
             <Card key={entry.id} className="gap-0 py-0">
               <Collapsible>
-                <CollapsibleTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="group h-auto w-full justify-start gap-2 rounded-none px-4 py-3"
-                  >
-                    <span className="font-mono">{entry.name}</span>
-                    {entry.exit !== undefined && (
-                      <Badge
-                        variant={entry.exit === 0 ? "secondary" : "destructive"}
-                      >
-                        exit {entry.exit}
-                      </Badge>
-                    )}
-                    <ChevronDown className="ml-auto size-4 transition-transform group-data-[state=open]:rotate-180" />
-                  </Button>
-                </CollapsibleTrigger>
+                <CollapsibleTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      className="group h-auto w-full justify-start gap-2 rounded-none px-4 py-3"
+                    >
+                      <span className="code">{entry.name}</span>
+                      {entry.exit !== undefined && (
+                        <Badge
+                          variant={
+                            entry.exit === 0 ? "secondary" : "destructive"
+                          }
+                        >
+                          exit {entry.exit}
+                        </Badge>
+                      )}
+                      <ChevronDown className="ml-auto size-4 transition-transform group-data-[panel-open]:rotate-180" />
+                    </Button>
+                  }
+                />
                 <CollapsibleContent>
                   <Separator />
                   <div className="space-y-2 px-4 py-3">
                     {entry.args && (
-                      <pre className="overflow-x-auto text-xs text-muted-foreground">
+                      <pre className="code overflow-x-auto text-muted-foreground">
                         {entry.args}
                       </pre>
                     )}
                     {entry.output && (
-                      <pre className="overflow-x-auto whitespace-pre-wrap text-xs text-muted-foreground">
+                      <pre className="code overflow-x-auto whitespace-pre-wrap text-muted-foreground">
                         {entry.output}
                         {entry.truncated ? "\n[truncated]" : ""}
                       </pre>
@@ -143,7 +144,7 @@ export default function Transcript({
         return (
           <pre
             key={entry.id}
-            className="overflow-x-auto text-xs text-muted-foreground/60"
+            className="code overflow-x-auto text-muted-foreground/60"
           >
             {entry.text}
           </pre>
