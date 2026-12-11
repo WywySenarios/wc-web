@@ -2,11 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { closePool, query } from "@/lib/db";
 import {
-  createSession,
+  appendUserMessage,
+  createConversation,
   listRuns,
   readEvents,
   readMeta,
   readStatus,
+  SessionBusyError,
 } from "@/lib/store";
 
 const requiredEnv = [
@@ -133,18 +135,60 @@ describe.skipIf(!enabled)("store", () => {
     expect(events.map((event) => event.seq)).toEqual([3, 4]);
   });
 
-  it("creates a pending session", async () => {
+  it("creates a conversation with its first message", async () => {
     const created = `ex-created-${Date.now()}`;
     try {
-      await createSession(created);
+      await createConversation(created, "ex-hello");
       await expect(readStatus(created)).resolves.toBe("pending");
+      await expect(readEvents(created)).resolves.toEqual([
+        { type: "user_message", text: "ex-hello", seq: 0 },
+      ]);
     } finally {
       await query(`DELETE FROM sessions WHERE id = $1`, [created]);
     }
   });
 
+  it("appends a follow-up message and requeues an idle session", async () => {
+    const chat = `ex-append-${Date.now()}`;
+    try {
+      await query(
+        `INSERT INTO sessions (id, status, inactive_since, inactivity_reason)
+         VALUES ($1, 'idle', now(), 'answer')`,
+        [chat],
+      );
+      await appendUserMessage(chat, "ex-next");
+      await expect(readStatus(chat)).resolves.toBe("pending");
+      await expect(readEvents(chat)).resolves.toEqual([
+        { type: "user_message", text: "ex-next", seq: 0 },
+      ]);
+    } finally {
+      await query(`DELETE FROM sessions WHERE id = $1`, [chat]);
+    }
+  });
+
+  it("rejects a message while a turn is active", async () => {
+    const busy = `ex-busy-${Date.now()}`;
+    try {
+      await query(
+        `INSERT INTO sessions (id, status, worker_id, lease_expires_at)
+         VALUES ($1, 'active', 'ex-worker', now() + interval '90 seconds')`,
+        [busy],
+      );
+      await expect(appendUserMessage(busy, "ex-next")).rejects.toBeInstanceOf(
+        SessionBusyError,
+      );
+    } finally {
+      await query(`DELETE FROM sessions WHERE id = $1`, [busy]);
+    }
+  });
+
   it("rejects an invalid id", async () => {
     await expect(readMeta("../etc")).rejects.toThrow("invalid run id");
-    await expect(createSession("../etc")).rejects.toThrow("invalid run id");
+    await expect(createConversation("../etc", "ex")).rejects.toThrow(
+      "invalid run id",
+    );
+    await expect(appendUserMessage("../etc", "ex")).rejects.toThrow(
+      "invalid run id",
+    );
   });
 });

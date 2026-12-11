@@ -29,7 +29,14 @@ export interface ErrorEntry {
   text: string;
 }
 
-export type Entry = MessageEntry | ToolEntry | RawEntry | ErrorEntry;
+export interface UserEntry {
+  kind: "user";
+  id: string;
+  text: string;
+}
+
+export type Entry =
+  MessageEntry | ToolEntry | RawEntry | ErrorEntry | UserEntry;
 
 /** Fold the event stream into renderable blocks. */
 export function buildEntries(events: HarnessEvent[]): Entry[] {
@@ -38,6 +45,15 @@ export function buildEntries(events: HarnessEvent[]): Entry[] {
 
   for (const event of events) {
     switch (event.type) {
+      case "user_message": {
+        entries.push({
+          kind: "user",
+          id: `u${entries.length}`,
+          text: event.text,
+        });
+        current = null;
+        break;
+      }
       case "assistant_delta": {
         if (!current) {
           current = {

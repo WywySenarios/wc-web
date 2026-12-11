@@ -61,4 +61,10 @@ describe("buildEntries", () => {
       { kind: "error", id: "e0", text: "ex-error" },
     ]);
   });
+
+  it("render a user message", () => {
+    expect(
+      buildEntries([{ type: "user_message", text: "ex-question" }]),
+    ).toEqual([{ kind: "user", id: "u0", text: "ex-question" }]);
+  });
 });

@@ -1,5 +1,8 @@
-import { query } from "@/lib/db";
+import type { PoolClient } from "pg";
+
+import { query, transaction } from "@/lib/db";
 import { isValidRunId } from "@/lib/session";
+import { isActive } from "@/lib/status";
 import type {
   HarnessEvent,
   InactivityReason,
@@ -18,6 +21,7 @@ interface SessionRow {
 }
 
 type FeedEventType =
+  | "user_message"
   | "assistant_delta"
   | "assistant_message"
   | "tool_call"
@@ -97,15 +101,97 @@ export async function readStatus(id: string): Promise<RunStatus | null> {
   return result.rows[0]?.status ?? null;
 }
 
-/** Insert a pending session row; the insert trigger wakes a worker. */
-export async function createSession(id: string): Promise<void> {
-  await query(`INSERT INTO sessions (id, status) VALUES ($1, 'pending')`, [
-    requireId(id),
-  ]);
+/** The session does not exist. */
+export class SessionNotFoundError extends Error {
+  constructor(id: string) {
+    super(`run not found: ${id}`);
+    this.name = "SessionNotFoundError";
+  }
+}
+
+/** Another turn is already queued or running, so a message cannot be appended. */
+export class SessionBusyError extends Error {
+  constructor(id: string) {
+    super(`run ${id} already has a turn in flight`);
+    this.name = "SessionBusyError";
+  }
+}
+
+/** Append a user message and bump the shared sequence counter. */
+async function insertUserMessage(
+  client: PoolClient,
+  id: string,
+  text: string,
+): Promise<void> {
+  const seqResult = await client.query<{ seq: number }>(
+    `SELECT COALESCE(MAX(seq), -1) + 1 AS seq
+       FROM events
+      WHERE session_id = $1`,
+    [id],
+  );
+  const event = await client.query<{ id: string }>(
+    `INSERT INTO events (session_id, seq, type)
+     VALUES ($1, $2, 'user_message')
+     RETURNING id`,
+    [id, seqResult.rows[0].seq],
+  );
+  await client.query(
+    `INSERT INTO event_text (event_id, event_type, body)
+     VALUES ($1, 'user_message', $2)`,
+    [event.rows[0].id, text],
+  );
+}
+
+/** Create a chat and its first user message; the insert trigger wakes a worker. */
+export async function createConversation(
+  id: string,
+  message: string,
+): Promise<void> {
+  requireId(id);
+  await transaction(async (client) => {
+    await client.query(
+      `INSERT INTO sessions (id, status) VALUES ($1, 'pending')`,
+      [id],
+    );
+    await insertUserMessage(client, id, message);
+  });
+}
+
+/**
+ * Append a follow-up message and re-queue the session. Rejects with
+ * SessionBusyError while a turn is pending or running.
+ */
+export async function appendUserMessage(
+  id: string,
+  message: string,
+): Promise<void> {
+  requireId(id);
+  await transaction(async (client) => {
+    const current = await client.query<{ status: RunStatus }>(
+      `SELECT status FROM sessions WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+    const row = current.rows[0];
+    if (!row) throw new SessionNotFoundError(id);
+    if (isActive(row.status)) throw new SessionBusyError(id);
+
+    await insertUserMessage(client, id, message);
+    await client.query(
+      `UPDATE sessions
+          SET status = 'pending',
+              inactive_since = NULL,
+              inactivity_reason = NULL,
+              worker_id = NULL,
+              lease_expires_at = NULL
+        WHERE id = $1`,
+      [id],
+    );
+  });
 }
 
 function toEvent(row: EventRow): HarnessEvent {
   switch (row.type) {
+    case "user_message":
     case "assistant_delta":
     case "assistant_message":
       return { type: row.type, text: row.text ?? "" };

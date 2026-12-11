@@ -1,8 +1,7 @@
-import { Play } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { StatusBadge } from "@/components/StatusBadge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,14 +18,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/spinner";
 import { isActive } from "@/lib/status";
 import type { RunMeta } from "@/lib/types";
 
 export default function RunList({ initial }: { initial: RunMeta[] }) {
   const [runs, setRuns] = useState<RunMeta[]>(initial);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!runs.some((run) => isActive(run.status))) return;
@@ -43,63 +39,33 @@ export default function RunList({ initial }: { initial: RunMeta[] }) {
     return () => clearInterval(timer);
   }, [runs]);
 
-  async function start(): Promise<void> {
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/sessions", { method: "POST" });
-      const data = (await response.json().catch((err) => {
-        console.warn("parse sessions response:", err);
-        return {};
-      })) as {
-        id?: string;
-        error?: string;
-      };
-      if (response.status === 202 && data.id) {
-        window.location.assign(`/sessions/${data.id}`);
-        return;
-      }
-      setError(data.error ?? `Request failed (${response.status})`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Runs</CardTitle>
+        <CardTitle>Chats</CardTitle>
         <CardDescription>
           {runs.some((run) => isActive(run.status))
-            ? "Runs are in progress."
-            : "Concurrent runs are allowed."}
+            ? "Chats are in progress."
+            : "Start a new chat to begin."}
         </CardDescription>
         <CardAction>
-          <Button onClick={start} disabled={busy} size="lg">
-            {busy ? <Spinner /> : <Play />}
-            Run
+          <Button onClick={() => window.location.assign("/new")} size="lg">
+            <Plus />
+            New chat
           </Button>
         </CardAction>
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
         {runs.length === 0 ? (
           <Empty className="border">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <Play />
+                <Plus />
               </EmptyMedia>
-              <EmptyTitle>No runs yet.</EmptyTitle>
+              <EmptyTitle>No chats yet.</EmptyTitle>
               <EmptyDescription>
-                Start a run to see its output here.
+                Start a chat to see its output here.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>

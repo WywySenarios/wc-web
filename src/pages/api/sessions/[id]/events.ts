@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 
-import { messageOf, streamRun } from "@/lib/runs";
+import { messageOf } from "@/lib/errors";
+import { streamRun } from "@/lib/runs";
 import { isValidRunId } from "@/lib/session";
 import type { HarnessEvent } from "@/lib/types";
 

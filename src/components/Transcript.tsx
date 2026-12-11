@@ -1,5 +1,4 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -13,61 +12,18 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isTerminal } from "@/lib/status";
-import { buildEntries } from "@/lib/transcript";
-import type { HarnessEvent, RunStatus } from "@/lib/types";
+import type { Entry } from "@/lib/transcript";
+import type { RunStatus } from "@/lib/types";
 
 export default function Transcript({
-  id,
-  initialStatus,
+  entries,
+  status,
+  streamError,
 }: {
-  id: string;
-  initialStatus: RunStatus;
+  entries: Entry[];
+  status: RunStatus;
+  streamError: string | null;
 }) {
-  const [events, setEvents] = useState<HarnessEvent[]>([]);
-  const [status, setStatus] = useState<RunStatus>(initialStatus);
-  const [streamError, setStreamError] = useState<string | null>(null);
-  const source = useRef<EventSource | null>(null);
-
-  useEffect(() => {
-    const es = new EventSource(`/api/sessions/${id}/events`);
-    source.current = es;
-    let firstOpen = true;
-
-    es.onopen = () => {
-      if (firstOpen) {
-        firstOpen = false;
-        return;
-      }
-      // A reconnect replays the transcript from the start.
-      setEvents([]);
-    };
-
-    es.onmessage = (message) => {
-      try {
-        const event = JSON.parse(message.data) as HarnessEvent;
-        setEvents((current) => [...current, event]);
-        if (event.type === "turn_end") {
-          setStatus(event.reason === "answer" ? "idle" : "failure");
-          es.close();
-        }
-        if (event.type === "error") setStreamError(event.message);
-      } catch (err) {
-        console.warn("malformed event frame:", err);
-      }
-    };
-
-    es.onerror = () => {
-      if (es.readyState === EventSource.CLOSED && !isTerminal(status)) {
-        setStreamError("Stream closed");
-      }
-    };
-
-    return () => es.close();
-    // initialStatus and status are read only for the error branch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
-  const entries = useMemo(() => buildEntries(events), [events]);
   const waiting = entries.length === 0 && !isTerminal(status);
 
   return (
@@ -80,6 +36,15 @@ export default function Transcript({
       )}
 
       {entries.map((entry) => {
+        if (entry.kind === "user") {
+          return (
+            <div key={entry.id} className="flex justify-end">
+              <p className="max-w-[85%] whitespace-pre-wrap rounded-lg bg-muted px-3 py-2">
+                {entry.text}
+              </p>
+            </div>
+          );
+        }
         if (entry.kind === "message") {
           return (
             <p key={entry.id} className="whitespace-pre-wrap">
@@ -151,7 +116,7 @@ export default function Transcript({
         );
       })}
 
-      {streamError && !isTerminal(status) && (
+      {streamError && (
         <Alert variant="destructive">
           <AlertDescription>{streamError}</AlertDescription>
         </Alert>

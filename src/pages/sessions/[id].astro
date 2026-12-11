@@ -1,7 +1,7 @@
 ---
 import Main from "@/layouts/main.astro";
 import { StatusBadge } from "@/components/StatusBadge";
-import Transcript from "@/components/Transcript";
+import ChatSession from "@/components/ChatSession";
 import { isValidRunId } from "@/lib/session";
 import { readMeta } from "@/lib/store";
 
@@ -32,6 +32,6 @@ const status = meta?.status ?? "pending";
       </p>
     </header>
 
-    <Transcript client:load id={id} initialStatus={status} />
+    <ChatSession client:load id={id} initialStatus={status} />
   </main>
 </Main>

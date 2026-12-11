@@ -12,6 +12,7 @@ export interface RunMeta {
 }
 
 export type HarnessEvent =
+  | { type: "user_message"; text: string }
   | { type: "assistant_delta"; text: string }
   | { type: "assistant_message"; text: string }
   | { type: "tool_call"; id?: string; name: string; args?: string }

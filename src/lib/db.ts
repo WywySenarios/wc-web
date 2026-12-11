@@ -1,4 +1,9 @@
-import { Pool, type QueryResult, type QueryResultRow } from "pg";
+import {
+  Pool,
+  type PoolClient,
+  type QueryResult,
+  type QueryResultRow,
+} from "pg";
 
 import { databaseConfig } from "@/lib/config";
 
@@ -17,6 +22,25 @@ export async function query<T extends QueryResultRow>(
   values: unknown[] = [],
 ): Promise<QueryResult<T>> {
   return getPool().query<T>(text, values);
+}
+
+/** Run fn inside a transaction, rolling back on any thrown error. */
+export async function transaction<T>(
+  fn: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    // according to MDN, the finally block will still run if we throw
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 /** Drain the pool. Tests call this so Vitest can exit. */

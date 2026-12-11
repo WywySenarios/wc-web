@@ -1,33 +1,25 @@
 import type { APIRoute } from "astro";
 
-import { createRun, messageOf } from "@/lib/runs";
+import { errorResponse, json, readMessage } from "@/lib/http";
+import { createRun } from "@/lib/runs";
 import { listRuns } from "@/lib/store";
 
 export const prerender = false;
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-    },
-  });
-}
 
 export const GET: APIRoute = async () => {
   try {
     return json({ runs: await listRuns() });
   } catch (err) {
-    return json({ error: messageOf(err) }, 500);
+    return errorResponse(err);
   }
 };
 
-export const POST: APIRoute = async () => {
+export const POST: APIRoute = async ({ request }) => {
   try {
-    const result = await createRun();
+    const message = await readMessage(request);
+    const result = await createRun(message);
     return json(result.body, result.status);
   } catch (err) {
-    return json({ error: messageOf(err) }, 500);
+    return errorResponse(err);
   }
 };
