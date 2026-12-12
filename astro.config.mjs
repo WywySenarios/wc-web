@@ -2,12 +2,48 @@ import { fileURLToPath } from "node:url";
 import node from "@astrojs/node";
 import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "astro/config";
+import { defineConfig, envField } from "astro/config";
 
 export default defineConfig({
   output: "server",
   adapter: node({ mode: "standalone" }),
   integrations: [react()],
+  env: {
+    schema: {
+      WC_AGENTS_DIR: envField.string({
+        context: "server",
+        access: "secret",
+        min: 1,
+      }),
+      DATABASE_HOST: envField.string({
+        context: "server",
+        access: "secret",
+        min: 1,
+      }),
+      DATABASE_PORT: envField.number({
+        context: "server",
+        access: "secret",
+        min: 1,
+        max: 65535,
+        int: true,
+      }),
+      DATABASE_NAME: envField.string({
+        context: "server",
+        access: "secret",
+        min: 1,
+      }),
+      DATABASE_APP_USERNAME: envField.string({
+        context: "server",
+        access: "secret",
+        min: 1,
+      }),
+      DATABASE_APP_PASSWORD: envField.string({
+        context: "server",
+        access: "secret",
+        min: 1,
+      }),
+    },
+  },
   vite: {
     plugins: [tailwindcss()],
     resolve: {

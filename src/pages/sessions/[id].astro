@@ -27,11 +27,16 @@ const status = meta?.status ?? "pending";
       </div>
       <p class="text-muted-foreground">
         {meta
-          ? `Created ${new Date(meta.createdAt).toLocaleString()}`
+          ? `Created ${new Date(meta.createdAt).toLocaleString()} · agent ${meta.agent}`
           : "Starting…"}
       </p>
     </header>
 
-    <ChatSession client:load id={id} initialStatus={status} />
+    <ChatSession
+      client:load
+      id={id}
+      initialStatus={status}
+      initialAgent={meta?.agent}
+    />
   </main>
 </Main>

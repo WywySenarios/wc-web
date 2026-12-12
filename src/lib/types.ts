@@ -5,6 +5,7 @@ export type InactivityReason =
 
 export interface RunMeta {
   id: string;
+  agent: string;
   createdAt: string;
   status: RunStatus;
   inactiveSince?: string;

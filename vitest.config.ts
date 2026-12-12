@@ -1,14 +1,20 @@
-import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+/// <reference types="vitest/config" />
+import { getViteConfig } from "astro/config";
 
-export default defineConfig({
+const dbTest = process.env.WC_TEST_DATABASE === "1";
+
+process.env.WC_AGENTS_DIR ??= "/tmp/wc-agents";
+if (!dbTest) {
+  process.env.DATABASE_HOST ??= "test";
+  process.env.DATABASE_PORT ??= "5432";
+  process.env.DATABASE_NAME ??= "test";
+  process.env.DATABASE_APP_USERNAME ??= "test";
+  process.env.DATABASE_APP_PASSWORD ??= "test";
+}
+
+export default getViteConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
-  },
-  resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
   },
 });

@@ -11,14 +11,7 @@ import {
   SessionBusyError,
 } from "@/lib/store";
 
-const requiredEnv = [
-  "DATABASE_HOST",
-  "DATABASE_PORT",
-  "DATABASE_NAME",
-  "DATABASE_APP_USERNAME",
-  "DATABASE_APP_PASSWORD",
-];
-const enabled = requiredEnv.every((key) => Boolean(process.env[key]));
+const enabled = process.env.WC_TEST_DATABASE === "1";
 
 describe.skipIf(!enabled)("store", () => {
   const id = `ex-store-${Date.now()}`;
@@ -98,13 +91,14 @@ describe.skipIf(!enabled)("store", () => {
     await expect(readMeta(id)).resolves.toMatchObject({
       id,
       status: "active",
+      agent: "scribe",
     });
     await expect(readStatus(id)).resolves.toBe("active");
   });
 
   it("lists the session", async () => {
     const runs = await listRuns();
-    expect(runs.some((run) => run.id === id)).toBe(true);
+    expect(runs.find((run) => run.id === id)?.agent).toBe("scribe");
   });
 
   it("reads events in order", async () => {
@@ -138,8 +132,11 @@ describe.skipIf(!enabled)("store", () => {
   it("creates a conversation with its first message", async () => {
     const created = `ex-created-${Date.now()}`;
     try {
-      await createConversation(created, "ex-hello");
+      await createConversation(created, "ex-hello", "reviewer");
       await expect(readStatus(created)).resolves.toBe("pending");
+      await expect(readMeta(created)).resolves.toMatchObject({
+        agent: "reviewer",
+      });
       await expect(readEvents(created)).resolves.toEqual([
         { type: "user_message", text: "ex-hello", seq: 0 },
       ]);
@@ -156,8 +153,11 @@ describe.skipIf(!enabled)("store", () => {
          VALUES ($1, 'idle', now(), 'answer')`,
         [chat],
       );
-      await appendUserMessage(chat, "ex-next");
+      await appendUserMessage(chat, "ex-next", "reviewer");
       await expect(readStatus(chat)).resolves.toBe("pending");
+      await expect(readMeta(chat)).resolves.toMatchObject({
+        agent: "reviewer",
+      });
       await expect(readEvents(chat)).resolves.toEqual([
         { type: "user_message", text: "ex-next", seq: 0 },
       ]);
@@ -174,9 +174,9 @@ describe.skipIf(!enabled)("store", () => {
          VALUES ($1, 'active', 'ex-worker', now() + interval '90 seconds')`,
         [busy],
       );
-      await expect(appendUserMessage(busy, "ex-next")).rejects.toBeInstanceOf(
-        SessionBusyError,
-      );
+      await expect(
+        appendUserMessage(busy, "ex-next", "scribe"),
+      ).rejects.toBeInstanceOf(SessionBusyError);
     } finally {
       await query(`DELETE FROM sessions WHERE id = $1`, [busy]);
     }
@@ -184,10 +184,10 @@ describe.skipIf(!enabled)("store", () => {
 
   it("rejects an invalid id", async () => {
     await expect(readMeta("../etc")).rejects.toThrow("invalid run id");
-    await expect(createConversation("../etc", "ex")).rejects.toThrow(
+    await expect(createConversation("../etc", "ex", "scribe")).rejects.toThrow(
       "invalid run id",
     );
-    await expect(appendUserMessage("../etc", "ex")).rejects.toThrow(
+    await expect(appendUserMessage("../etc", "ex", "scribe")).rejects.toThrow(
       "invalid run id",
     );
   });

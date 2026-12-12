@@ -1,7 +1,7 @@
 import { ZodError } from "zod";
 
 import { BadRequest, messageOf } from "@/lib/errors";
-import { parseMessageBody } from "@/lib/message";
+import { parseMessageBody, type MessageBody } from "@/lib/message";
 
 /** Serialize a JSON response that never caches. */
 export function json(body: unknown, status = 200): Response {
@@ -14,24 +14,31 @@ export function json(body: unknown, status = 200): Response {
   });
 }
 
-/**
- * Read a JSON `{ message }` body. Throws BadRequest when the body is not JSON
- * or fails validation.
- */
-export async function readMessage(request: Request): Promise<string> {
-  let body: unknown;
+async function readJSON(request: Request): Promise<unknown> {
   try {
-    body = await request.json();
+    return await request.json();
   } catch {
     throw new BadRequest("request body must be valid JSON");
   }
+}
+
+/** Turn a ZodError into a BadRequest; rethrow anything else untouched. */
+function rethrowBadRequest(err: unknown): never {
+  if (err instanceof ZodError) {
+    throw new BadRequest(err.issues[0]?.message ?? "invalid request body");
+  }
+  throw err;
+}
+
+/**
+ * Read a JSON `{ message, agent }` body. Throws BadRequest when the body is not
+ * JSON or fails validation.
+ */
+export async function readMessage(request: Request): Promise<MessageBody> {
   try {
-    return parseMessageBody(body).message;
+    return parseMessageBody(await readJSON(request));
   } catch (err) {
-    if (err instanceof ZodError) {
-      throw new BadRequest(err.issues[0]?.message ?? "invalid request body");
-    }
-    throw err;
+    return rethrowBadRequest(err);
   }
 }
 

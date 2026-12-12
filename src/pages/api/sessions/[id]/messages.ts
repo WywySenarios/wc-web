@@ -1,12 +1,9 @@
 import type { APIRoute } from "astro";
 
 import { errorResponse, json, readMessage } from "@/lib/http";
+import { appendRunMessage } from "@/lib/runs";
 import { isValidRunId } from "@/lib/session";
-import {
-  appendUserMessage,
-  SessionBusyError,
-  SessionNotFoundError,
-} from "@/lib/store";
+import { SessionBusyError, SessionNotFoundError } from "@/lib/store";
 
 export const prerender = false;
 
@@ -15,8 +12,8 @@ export const POST: APIRoute = async ({ params, request }) => {
   if (!isValidRunId(id)) return json({ error: "invalid run id" }, 400);
 
   try {
-    const message = await readMessage(request);
-    await appendUserMessage(id, message);
+    const { message, agent } = await readMessage(request);
+    await appendRunMessage(id, message, agent);
     return json({ status: "pending" }, 202);
   } catch (err) {
     if (err instanceof SessionBusyError) {

@@ -1,16 +1,29 @@
 import { z } from "zod";
 
 export const MAX_MESSAGE_LENGTH = 8000;
+export const MAX_AGENT_LENGTH = 63;
+
+const messageField = z
+  .string()
+  .trim()
+  .min(1, "message is required")
+  .max(
+    MAX_MESSAGE_LENGTH,
+    `message must be at most ${MAX_MESSAGE_LENGTH} characters`,
+  );
+
+const agentField = z
+  .string()
+  .trim()
+  .min(1, "agent is required")
+  .max(
+    MAX_AGENT_LENGTH,
+    `agent must be at most ${MAX_AGENT_LENGTH} characters`,
+  );
 
 export const messageBodySchema = z.object({
-  message: z
-    .string()
-    .trim()
-    .min(1, "message is required")
-    .max(
-      MAX_MESSAGE_LENGTH,
-      `message must be at most ${MAX_MESSAGE_LENGTH} characters`,
-    ),
+  message: messageField,
+  agent: agentField,
 });
 
 export type MessageBody = z.infer<typeof messageBodySchema>;

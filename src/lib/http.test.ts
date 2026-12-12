@@ -12,10 +12,14 @@ function jsonRequest(body: string): Request {
 }
 
 describe("readMessage", () => {
-  it("returns the trimmed message", async () => {
+  it("returns the trimmed message and agent", async () => {
     await expect(
-      readMessage(jsonRequest(JSON.stringify({ message: "  ex-hello  " }))),
-    ).resolves.toBe("ex-hello");
+      readMessage(
+        jsonRequest(
+          JSON.stringify({ message: "  ex-hello  ", agent: " scribe " }),
+        ),
+      ),
+    ).resolves.toEqual({ message: "ex-hello", agent: "scribe" });
   });
 
   it("throws BadRequest on malformed JSON", async () => {
@@ -29,7 +33,15 @@ describe("readMessage", () => {
       readMessage(jsonRequest(JSON.stringify({}))),
     ).rejects.toBeInstanceOf(BadRequest);
     await expect(
-      readMessage(jsonRequest(JSON.stringify({ message: "  " }))),
+      readMessage(
+        jsonRequest(JSON.stringify({ message: "  ", agent: "scribe" })),
+      ),
+    ).rejects.toBeInstanceOf(BadRequest);
+  });
+
+  it("throws BadRequest without an agent", async () => {
+    await expect(
+      readMessage(jsonRequest(JSON.stringify({ message: "ex-hello" }))),
     ).rejects.toBeInstanceOf(BadRequest);
   });
 });

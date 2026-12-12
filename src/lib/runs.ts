@@ -1,5 +1,8 @@
+import { hasAgent, listAgents } from "@/lib/agents";
+import { BadRequest } from "@/lib/errors";
 import { newRunId } from "@/lib/session";
 import {
+  appendUserMessage,
   createConversation,
   readEvents,
   readMeta,
@@ -25,10 +28,27 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function createRun(message: string): Promise<CreateResult> {
+export async function createRun(
+  message: string,
+  agent: string,
+): Promise<CreateResult> {
+  if (!hasAgent(await listAgents(), agent)) {
+    throw new BadRequest(`unknown agent: ${agent}`);
+  }
   const id = newRunId();
-  await createConversation(id, message);
+  await createConversation(id, message, agent);
   return { status: 202, body: { id } };
+}
+
+export async function appendRunMessage(
+  id: string,
+  message: string,
+  agent: string,
+): Promise<void> {
+  if (!hasAgent(await listAgents(), agent)) {
+    throw new BadRequest(`unknown agent: ${agent}`);
+  }
+  await appendUserMessage(id, message, agent);
 }
 
 /**
