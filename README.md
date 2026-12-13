@@ -32,6 +32,33 @@ DATABASE_HOST=127.0.0.1 DATABASE_PORT=5432 DATABASE_NAME=wc \
 
 Open http://localhost:4321.
 
+## Hot reload in k3s
+
+`make web-dev` runs `astro dev` in the cluster with `src/` mounted from the host
+through the `wc-web-src` PVC. Edit a file under `src/` and the browser updates
+without an image rebuild or pod restart.
+
+If the `k3s` container predates this change, recreate it once so it picks up
+the host bind mount. The `k3s-data` volume is kept, so images, PVCs, and the
+database survive:
+
+```sh
+docker rm -f k3s && make k3s-up
+```
+
+Then:
+
+```sh
+make web-dev        # http://127.0.0.1:4321
+make web-dev-logs   # in another shell
+make web-dev-down   # restore the built image; delete the source PV/PVC
+```
+
+Only `src/` is hot-reloaded. Changes to `package.json`, `astro.config.mjs`, or
+the `Dockerfile` need `make web-dev-image` (or a full rebuild). If file changes
+are not detected, set `CHOKIDAR_USEPOLLING=true` in the Deployment to bypass
+bind-mount inotify limitations.
+
 ## Container
 
 ```sh

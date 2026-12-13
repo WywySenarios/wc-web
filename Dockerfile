@@ -1,8 +1,13 @@
-FROM node:22-alpine AS build
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
+
+# Full source and devDependencies for `astro dev` (hot reload in k3s).
+FROM deps AS dev
 COPY . .
+
+FROM dev AS build
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-alpine
