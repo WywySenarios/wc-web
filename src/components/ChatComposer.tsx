@@ -1,10 +1,17 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Send } from "lucide-react";
-import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { messageTextSchema } from "@/lib/message";
+
+const composerSchema = z.object({ message: messageTextSchema });
+
+type ComposerValues = z.infer<typeof composerSchema>;
 
 export default function ChatComposer({
   onSubmit,
@@ -17,24 +24,32 @@ export default function ChatComposer({
   placeholder?: string;
   autoFocus?: boolean;
 }) {
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    clearErrors,
+    setError,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<ComposerValues>({
+    resolver: zodResolver(composerSchema),
+    defaultValues: { message: "" },
+  });
 
-  async function submit(): Promise<void> {
-    const message = text.trim();
-    if (message === "" || busy || disabled) return;
-    setBusy(true);
-    setError(null);
+  const submit = handleSubmit(async ({ message }) => {
+    clearErrors("root");
     try {
       await onSubmit(message);
-      setText("");
+      reset();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
-    } finally {
-      setBusy(false);
+      setError("root", {
+        message: err instanceof Error ? err.message : "Request failed",
+      });
     }
-  }
+  });
+
+  const canSend = !isSubmitting && !disabled && watch("message").trim() !== "";
 
   return (
     <form
@@ -44,15 +59,14 @@ export default function ChatComposer({
         void submit();
       }}
     >
-      {error && (
+      {errors.root?.message && (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{errors.root.message}</AlertDescription>
         </Alert>
       )}
       <div className="flex items-end gap-2">
         <Textarea
-          value={text}
-          onChange={(event) => setText(event.target.value)}
+          {...register("message")}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
@@ -61,17 +75,18 @@ export default function ChatComposer({
           }}
           placeholder={placeholder}
           autoFocus={autoFocus}
-          disabled={busy}
+          disabled={isSubmitting}
+          aria-invalid={Boolean(errors.message)}
           aria-label="Message"
           className="min-h-11"
         />
         <Button
           type="submit"
           size="icon-lg"
-          disabled={busy || disabled || text.trim() === ""}
+          disabled={!canSend}
           aria-label="Send message"
         >
-          {busy ? <Spinner /> : <Send />}
+          {isSubmitting ? <Spinner /> : <Send />}
         </Button>
       </div>
     </form>

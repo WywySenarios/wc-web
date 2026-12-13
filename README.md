@@ -75,7 +75,7 @@ readiness probe.
 
 ## Deployment
 
-Deployment is driven from the `wc` meta-repo (`make k3s-run`), which builds both
+Deployment is driven from the `wc` meta-repo (`make web`), which builds both
 images, imports them into k3s, creates the `wc-llm` and `wc-db` Secrets, applies
 `k8s/`, runs the `db-migrate` initContainer, and port-forwards the Service.
 

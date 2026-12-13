@@ -3,7 +3,8 @@ import { z } from "zod";
 export const MAX_MESSAGE_LENGTH = 8000;
 export const MAX_AGENT_LENGTH = 63;
 
-const messageField = z
+/** Field schema for a single message, shared by the API and the composer. */
+export const messageTextSchema = z
   .string()
   .trim()
   .min(1, "message is required")
@@ -22,7 +23,7 @@ const agentField = z
   );
 
 export const messageBodySchema = z.object({
-  message: messageField,
+  message: messageTextSchema,
   agent: agentField,
 });
 
