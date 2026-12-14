@@ -2,6 +2,10 @@
 import Main from "@/layouts/main.astro";
 import { StatusBadge } from "@/components/StatusBadge";
 import ChatSession from "@/components/ChatSession";
+import MCPStatusList from "@/components/MCPStatusList";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { messageOf } from "@/lib/errors";
+import { readSessionMCP, type MCPStatus } from "@/lib/mcp";
 import { isValidRunId } from "@/lib/session";
 import { readMeta } from "@/lib/store";
 
@@ -12,10 +16,18 @@ if (!isValidRunId(id)) return Astro.redirect("/");
 
 const meta = await readMeta(id);
 const status = meta?.status ?? "pending";
+
+let mcpServers: MCPStatus[] = [];
+let mcpError: string | null = null;
+try {
+  mcpServers = await readSessionMCP(id);
+} catch (err) {
+  mcpError = messageOf(err);
+}
 ---
 
 <Main title={id}>
-  <main class="mx-auto max-w-3xl space-y-6 px-6 py-12">
+  <main class="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-12">
     <a href="/" class="text-sm text-muted-foreground hover:text-foreground">
       ← Back
     </a>
@@ -31,6 +43,14 @@ const status = meta?.status ?? "pending";
           : "Starting…"}
       </p>
     </header>
+
+    {mcpError ? (
+      <Alert variant="destructive">
+        <AlertDescription>{mcpError}</AlertDescription>
+      </Alert>
+    ) : (
+      <MCPStatusList client:load initial={mcpServers} sessionId={id} />
+    )}
 
     <ChatSession
       client:load
