@@ -2,6 +2,7 @@ import { ZodError } from "zod";
 
 import { BadRequest, messageOf } from "@/lib/errors";
 import { parseMessageBody, type MessageBody } from "@/lib/message";
+import { parseRenameBody, type RenameBody } from "@/lib/name";
 
 /** Serialize a JSON response that never caches. */
 export function json(body: unknown, status = 200): Response {
@@ -37,6 +38,18 @@ function rethrowBadRequest(err: unknown): never {
 export async function readMessage(request: Request): Promise<MessageBody> {
   try {
     return parseMessageBody(await readJSON(request));
+  } catch (err) {
+    return rethrowBadRequest(err);
+  }
+}
+
+/**
+ * Read a JSON `{ name }` body. Throws BadRequest when the body is not JSON or
+ * fails validation.
+ */
+export async function readRename(request: Request): Promise<RenameBody> {
+  try {
+    return parseRenameBody(await readJSON(request));
   } catch (err) {
     return rethrowBadRequest(err);
   }

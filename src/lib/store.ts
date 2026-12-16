@@ -14,6 +14,7 @@ export type StoredEvent = HarnessEvent & { seq: number };
 
 interface SessionRow {
   id: string;
+  name: string | null;
   status: RunStatus;
   agent: string;
   created_at: Date | string;
@@ -58,6 +59,7 @@ function iso(value: Date | string): string {
 function toMeta(row: SessionRow): RunMeta {
   return {
     id: row.id,
+    name: row.name ?? undefined,
     agent: row.agent,
     createdAt: iso(row.created_at),
     status: row.status,
@@ -75,7 +77,7 @@ function requireId(id: string): string {
 export async function listRuns(limit = 100): Promise<RunMeta[]> {
   const bounded = Math.min(Math.max(Math.trunc(limit), 1), MAX_RUNS);
   const result = await query<SessionRow>(
-    `SELECT id, status, agent, created_at, inactive_since, inactivity_reason
+    `SELECT id, name, status, agent, created_at, inactive_since, inactivity_reason
        FROM sessions
       ORDER BY created_at DESC
       LIMIT $1`,
@@ -86,7 +88,7 @@ export async function listRuns(limit = 100): Promise<RunMeta[]> {
 
 export async function readMeta(id: string): Promise<RunMeta | null> {
   const result = await query<SessionRow>(
-    `SELECT id, status, agent, created_at, inactive_since, inactivity_reason
+    `SELECT id, name, status, agent, created_at, inactive_since, inactivity_reason
        FROM sessions
       WHERE id = $1`,
     [requireId(id)],
@@ -117,6 +119,22 @@ export class SessionBusyError extends Error {
     super(`run ${id} already has a turn in flight`);
     this.name = "SessionBusyError";
   }
+}
+
+/** Set a user-chosen name and mark the row as user-named. */
+export async function renameConversation(
+  id: string,
+  name: string,
+): Promise<void> {
+  requireId(id);
+  const result = await query(
+    `UPDATE sessions
+        SET name = $2,
+            name_dirty = true
+      WHERE id = $1`,
+    [id, name],
+  );
+  if (result.rowCount === 0) throw new SessionNotFoundError(id);
 }
 
 /** Append a user message and bump the shared sequence counter. */

@@ -8,7 +8,9 @@ import {
   readEvents,
   readMeta,
   readStatus,
+  renameConversation,
   SessionBusyError,
+  SessionNotFoundError,
 } from "@/lib/store";
 
 const enabled = process.env.WC_TEST_DATABASE === "1";
@@ -182,12 +184,41 @@ describe.skipIf(!enabled)("store", () => {
     }
   });
 
+  it("renames a conversation and marks it user-named", async () => {
+    const chat = `ex-rename-${Date.now()}`;
+    try {
+      await query(
+        `INSERT INTO sessions (id, status, inactive_since, inactivity_reason)
+         VALUES ($1, 'idle', now(), 'answer')`,
+        [chat],
+      );
+      await renameConversation(chat, "ex-name");
+      await expect(readMeta(chat)).resolves.toMatchObject({ name: "ex-name" });
+      const row = await query<{ name: string; name_dirty: boolean }>(
+        `SELECT name, name_dirty FROM sessions WHERE id = $1`,
+        [chat],
+      );
+      expect(row.rows[0]).toEqual({ name: "ex-name", name_dirty: true });
+    } finally {
+      await query(`DELETE FROM sessions WHERE id = $1`, [chat]);
+    }
+  });
+
+  it("rejects renaming an unknown session", async () => {
+    await expect(
+      renameConversation(`ex-missing-${Date.now()}`, "ex-name"),
+    ).rejects.toBeInstanceOf(SessionNotFoundError);
+  });
+
   it("rejects an invalid id", async () => {
     await expect(readMeta("../etc")).rejects.toThrow("invalid run id");
     await expect(createConversation("../etc", "ex", "scribe")).rejects.toThrow(
       "invalid run id",
     );
     await expect(appendUserMessage("../etc", "ex", "scribe")).rejects.toThrow(
+      "invalid run id",
+    );
+    await expect(renameConversation("../etc", "ex")).rejects.toThrow(
       "invalid run id",
     );
   });
