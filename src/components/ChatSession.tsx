@@ -4,6 +4,7 @@ import ChatComposer from "@/components/ChatComposer";
 import Transcript from "@/components/Transcript";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { AgentInfo } from "@/lib/agents";
+import type { ProjectInfo } from "@/lib/projects";
 import { isActive } from "@/lib/status";
 import { buildEntries } from "@/lib/transcript";
 import type { HarnessEvent, RunStatus } from "@/lib/types";
@@ -12,17 +13,21 @@ export default function ChatSession({
   id,
   initialStatus,
   initialAgent,
+  initialProject,
 }: {
   id: string;
   initialStatus: RunStatus;
   initialAgent?: string;
+  initialProject?: string;
 }) {
   const [events, setEvents] = useState<HarnessEvent[]>([]);
   const [status, setStatus] = useState<RunStatus>(initialStatus);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [agent, setAgent] = useState(initialAgent ?? "");
-  const [agentError, setAgentError] = useState<string | null>(null);
+  const [projects, setProjects] = useState<ProjectInfo[]>([]);
+  const [project, setProject] = useState(initialProject ?? "");
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     const es = new EventSource(`/api/sessions/${id}/events`);
@@ -68,21 +73,38 @@ export default function ChatSession({
     let cancelled = false;
     async function load(): Promise<void> {
       try {
-        const response = await fetch("/api/agents", { cache: "no-store" });
-        if (!response.ok) {
-          throw new Error(`Request failed (${response.status})`);
+        const [agentsResponse, projectsResponse] = await Promise.all([
+          fetch("/api/agents", { cache: "no-store" }),
+          fetch("/api/projects", { cache: "no-store" }),
+        ]);
+        if (!agentsResponse.ok) {
+          throw new Error(`Request failed (${agentsResponse.status})`);
         }
-        const data = (await response.json()) as { agents: AgentInfo[] };
+        if (!projectsResponse.ok) {
+          throw new Error(`Request failed (${projectsResponse.status})`);
+        }
+        const agentData = (await agentsResponse.json()) as {
+          agents: AgentInfo[];
+        };
+        const projectData = (await projectsResponse.json()) as {
+          projects: ProjectInfo[];
+        };
         if (cancelled) return;
-        setAgents(data.agents);
+        setAgents(agentData.agents);
         setAgent((current) =>
-          data.agents.some((option) => option.name === current)
+          agentData.agents.some((option) => option.name === current)
             ? current
-            : (data.agents[0]?.name ?? ""),
+            : (agentData.agents[0]?.name ?? ""),
+        );
+        setProjects(projectData.projects);
+        setProject((current) =>
+          projectData.projects.some((option) => option.name === current)
+            ? current
+            : (projectData.projects[0]?.name ?? ""),
         );
       } catch (err) {
         if (!cancelled) {
-          setAgentError(err instanceof Error ? err.message : "Request failed");
+          setLoadError(err instanceof Error ? err.message : "Request failed");
         }
       }
     }
@@ -98,7 +120,7 @@ export default function ChatSession({
     const response = await fetch(`/api/sessions/${id}/messages`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message, agent }),
+      body: JSON.stringify({ message, agent, project }),
     });
     if (!response.ok) {
       const data = (await response.json().catch(() => ({}))) as {
@@ -112,9 +134,9 @@ export default function ChatSession({
   return (
     <div className="space-y-6">
       <Transcript entries={entries} status={status} streamError={streamError} />
-      {agentError && (
+      {loadError && (
         <Alert variant="destructive">
-          <AlertDescription>{agentError}</AlertDescription>
+          <AlertDescription>{loadError}</AlertDescription>
         </Alert>
       )}
       {agents.length > 0 && (
@@ -133,9 +155,27 @@ export default function ChatSession({
           </select>
         </label>
       )}
+      {projects.length > 0 && (
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">Project</span>
+          <select
+            value={project}
+            onChange={(event) => setProject(event.target.value)}
+            className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {projects.map((option) => (
+              <option key={option.name} value={option.name}>
+                {option.description
+                  ? `${option.name} — ${option.description}`
+                  : option.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <ChatComposer
         onSubmit={send}
-        disabled={isActive(status) || !agent}
+        disabled={isActive(status) || !agent || !project}
         placeholder="Message the agent…"
       />
     </div>

@@ -12,14 +12,22 @@ function jsonRequest(body: string): Request {
 }
 
 describe("readMessage", () => {
-  it("returns the trimmed message and agent", async () => {
+  it("returns the trimmed message, agent, and project", async () => {
     await expect(
       readMessage(
         jsonRequest(
-          JSON.stringify({ message: "  ex-hello  ", agent: " scribe " }),
+          JSON.stringify({
+            message: "  ex-hello  ",
+            agent: " scribe ",
+            project: " wc ",
+          }),
         ),
       ),
-    ).resolves.toEqual({ message: "ex-hello", agent: "scribe" });
+    ).resolves.toEqual({
+      message: "ex-hello",
+      agent: "scribe",
+      project: "wc",
+    });
   });
 
   it("throws BadRequest on malformed JSON", async () => {
@@ -34,14 +42,26 @@ describe("readMessage", () => {
     ).rejects.toBeInstanceOf(BadRequest);
     await expect(
       readMessage(
-        jsonRequest(JSON.stringify({ message: "  ", agent: "scribe" })),
+        jsonRequest(
+          JSON.stringify({ message: "  ", agent: "scribe", project: "wc" }),
+        ),
       ),
     ).rejects.toBeInstanceOf(BadRequest);
   });
 
   it("throws BadRequest without an agent", async () => {
     await expect(
-      readMessage(jsonRequest(JSON.stringify({ message: "ex-hello" }))),
+      readMessage(
+        jsonRequest(JSON.stringify({ message: "ex-hello", project: "wc" })),
+      ),
+    ).rejects.toBeInstanceOf(BadRequest);
+  });
+
+  it("throws BadRequest without a project", async () => {
+    await expect(
+      readMessage(
+        jsonRequest(JSON.stringify({ message: "ex-hello", agent: "scribe" })),
+      ),
     ).rejects.toBeInstanceOf(BadRequest);
   });
 });

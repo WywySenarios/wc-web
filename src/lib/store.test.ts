@@ -20,8 +20,8 @@ describe.skipIf(!enabled)("store", () => {
 
   beforeAll(async () => {
     await query(
-      `INSERT INTO sessions (id, status, worker_id, lease_expires_at)
-       VALUES ($1, 'active', 'ex-worker', now() + interval '90 seconds')`,
+      `INSERT INTO sessions (id, status, project, worker_id, lease_expires_at)
+       VALUES ($1, 'active', 'fuse-test-project', 'ex-worker', now() + interval '90 seconds')`,
       [id],
     );
 
@@ -94,13 +94,16 @@ describe.skipIf(!enabled)("store", () => {
       id,
       status: "active",
       agent: "scribe",
+      project: "fuse-test-project",
     });
     await expect(readStatus(id)).resolves.toBe("active");
   });
 
   it("lists the session", async () => {
     const runs = await listRuns();
-    expect(runs.find((run) => run.id === id)?.agent).toBe("scribe");
+    const run = runs.find((candidate) => candidate.id === id);
+    expect(run?.agent).toBe("scribe");
+    expect(run?.project).toBe("fuse-test-project");
   });
 
   it("reads events in order", async () => {
@@ -134,10 +137,11 @@ describe.skipIf(!enabled)("store", () => {
   it("creates a conversation with its first message", async () => {
     const created = `ex-created-${Date.now()}`;
     try {
-      await createConversation(created, "ex-hello", "reviewer");
+      await createConversation(created, "ex-hello", "reviewer", "wc");
       await expect(readStatus(created)).resolves.toBe("pending");
       await expect(readMeta(created)).resolves.toMatchObject({
         agent: "reviewer",
+        project: "wc",
       });
       await expect(readEvents(created)).resolves.toEqual([
         { type: "user_message", text: "ex-hello", seq: 0 },
@@ -151,14 +155,15 @@ describe.skipIf(!enabled)("store", () => {
     const chat = `ex-append-${Date.now()}`;
     try {
       await query(
-        `INSERT INTO sessions (id, status, inactive_since, inactivity_reason)
-         VALUES ($1, 'idle', now(), 'answer')`,
+        `INSERT INTO sessions (id, status, project, inactive_since, inactivity_reason)
+         VALUES ($1, 'idle', 'fuse-test-project', now(), 'answer')`,
         [chat],
       );
-      await appendUserMessage(chat, "ex-next", "reviewer");
+      await appendUserMessage(chat, "ex-next", "reviewer", "wc");
       await expect(readStatus(chat)).resolves.toBe("pending");
       await expect(readMeta(chat)).resolves.toMatchObject({
         agent: "reviewer",
+        project: "wc",
       });
       await expect(readEvents(chat)).resolves.toEqual([
         { type: "user_message", text: "ex-next", seq: 0 },
@@ -172,12 +177,12 @@ describe.skipIf(!enabled)("store", () => {
     const busy = `ex-busy-${Date.now()}`;
     try {
       await query(
-        `INSERT INTO sessions (id, status, worker_id, lease_expires_at)
-         VALUES ($1, 'active', 'ex-worker', now() + interval '90 seconds')`,
+        `INSERT INTO sessions (id, status, project, worker_id, lease_expires_at)
+         VALUES ($1, 'active', 'fuse-test-project', 'ex-worker', now() + interval '90 seconds')`,
         [busy],
       );
       await expect(
-        appendUserMessage(busy, "ex-next", "scribe"),
+        appendUserMessage(busy, "ex-next", "scribe", "fuse-test-project"),
       ).rejects.toBeInstanceOf(SessionBusyError);
     } finally {
       await query(`DELETE FROM sessions WHERE id = $1`, [busy]);
@@ -188,8 +193,8 @@ describe.skipIf(!enabled)("store", () => {
     const chat = `ex-rename-${Date.now()}`;
     try {
       await query(
-        `INSERT INTO sessions (id, status, inactive_since, inactivity_reason)
-         VALUES ($1, 'idle', now(), 'answer')`,
+        `INSERT INTO sessions (id, status, project, inactive_since, inactivity_reason)
+         VALUES ($1, 'idle', 'fuse-test-project', now(), 'answer')`,
         [chat],
       );
       await renameConversation(chat, "ex-name");
@@ -212,12 +217,12 @@ describe.skipIf(!enabled)("store", () => {
 
   it("rejects an invalid id", async () => {
     await expect(readMeta("../etc")).rejects.toThrow("invalid run id");
-    await expect(createConversation("../etc", "ex", "scribe")).rejects.toThrow(
-      "invalid run id",
-    );
-    await expect(appendUserMessage("../etc", "ex", "scribe")).rejects.toThrow(
-      "invalid run id",
-    );
+    await expect(
+      createConversation("../etc", "ex", "scribe", "wc"),
+    ).rejects.toThrow("invalid run id");
+    await expect(
+      appendUserMessage("../etc", "ex", "scribe", "wc"),
+    ).rejects.toThrow("invalid run id");
     await expect(renameConversation("../etc", "ex")).rejects.toThrow(
       "invalid run id",
     );

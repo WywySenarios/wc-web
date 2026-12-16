@@ -40,7 +40,7 @@ try {
       </div>
       <p class="text-muted-foreground">
         {meta
-          ? `Created ${new Date(meta.createdAt).toLocaleString()} · agent ${meta.agent}`
+          ? `Created ${new Date(meta.createdAt).toLocaleString()} · agent ${meta.agent} · project ${meta.project}`
           : "Starting…"}
       </p>
     </header>
@@ -58,6 +58,7 @@ try {
       id={id}
       initialStatus={status}
       initialAgent={meta?.agent}
+      initialProject={meta?.project}
     />
   </main>
 </Main>

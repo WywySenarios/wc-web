@@ -7,6 +7,7 @@ export interface RunMeta {
   id: string;
   name?: string;
   agent: string;
+  project: string;
   createdAt: string;
   status: RunStatus;
   inactiveSince?: string;

@@ -1,5 +1,6 @@
 import { hasAgent, listAgents } from "@/lib/agents";
 import { BadRequest } from "@/lib/errors";
+import { hasProject, listProjects } from "@/lib/projects";
 import { newRunId } from "@/lib/session";
 import {
   appendUserMessage,
@@ -31,12 +32,16 @@ function sleep(ms: number): Promise<void> {
 export async function createRun(
   message: string,
   agent: string,
+  project: string,
 ): Promise<CreateResult> {
   if (!hasAgent(await listAgents(), agent)) {
     throw new BadRequest(`unknown agent: ${agent}`);
   }
+  if (!hasProject(await listProjects(), project)) {
+    throw new BadRequest(`unknown project: ${project}`);
+  }
   const id = newRunId();
-  await createConversation(id, message, agent);
+  await createConversation(id, message, agent, project);
   return { status: 202, body: { id } };
 }
 
@@ -44,11 +49,15 @@ export async function appendRunMessage(
   id: string,
   message: string,
   agent: string,
+  project: string,
 ): Promise<void> {
   if (!hasAgent(await listAgents(), agent)) {
     throw new BadRequest(`unknown agent: ${agent}`);
   }
-  await appendUserMessage(id, message, agent);
+  if (!hasProject(await listProjects(), project)) {
+    throw new BadRequest(`unknown project: ${project}`);
+  }
+  await appendUserMessage(id, message, agent, project);
 }
 
 /**

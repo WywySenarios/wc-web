@@ -15,6 +15,11 @@ export default defineConfig({
         access: "secret",
         min: 1,
       }),
+      WC_PROJECTS_DIR: envField.string({
+        context: "server",
+        access: "secret",
+        min: 1,
+      }),
       DATABASE_HOST: envField.string({
         context: "server",
         access: "secret",

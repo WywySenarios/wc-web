@@ -17,6 +17,7 @@ interface SessionRow {
   name: string | null;
   status: RunStatus;
   agent: string;
+  project: string;
   created_at: Date | string;
   inactive_since: Date | string | null;
   inactivity_reason: InactivityReason | null;
@@ -61,6 +62,7 @@ function toMeta(row: SessionRow): RunMeta {
     id: row.id,
     name: row.name ?? undefined,
     agent: row.agent,
+    project: row.project,
     createdAt: iso(row.created_at),
     status: row.status,
     inactiveSince:
@@ -77,7 +79,7 @@ function requireId(id: string): string {
 export async function listRuns(limit = 100): Promise<RunMeta[]> {
   const bounded = Math.min(Math.max(Math.trunc(limit), 1), MAX_RUNS);
   const result = await query<SessionRow>(
-    `SELECT id, name, status, agent, created_at, inactive_since, inactivity_reason
+    `SELECT id, name, status, agent, project, created_at, inactive_since, inactivity_reason
        FROM sessions
       ORDER BY created_at DESC
       LIMIT $1`,
@@ -88,7 +90,7 @@ export async function listRuns(limit = 100): Promise<RunMeta[]> {
 
 export async function readMeta(id: string): Promise<RunMeta | null> {
   const result = await query<SessionRow>(
-    `SELECT id, name, status, agent, created_at, inactive_since, inactivity_reason
+    `SELECT id, name, status, agent, project, created_at, inactive_since, inactivity_reason
        FROM sessions
       WHERE id = $1`,
     [requireId(id)],
@@ -167,12 +169,13 @@ export async function createConversation(
   id: string,
   message: string,
   agent: string,
+  project: string,
 ): Promise<void> {
   requireId(id);
   await transaction(async (client) => {
     await client.query(
-      `INSERT INTO sessions (id, status, agent) VALUES ($1, 'pending', $2)`,
-      [id, agent],
+      `INSERT INTO sessions (id, status, agent, project) VALUES ($1, 'pending', $2, $3)`,
+      [id, agent, project],
     );
     await insertUserMessage(client, id, message);
   });
@@ -186,6 +189,7 @@ export async function appendUserMessage(
   id: string,
   message: string,
   agent: string,
+  project: string,
 ): Promise<void> {
   requireId(id);
   await transaction(async (client) => {
@@ -202,12 +206,13 @@ export async function appendUserMessage(
       `UPDATE sessions
           SET status = 'pending',
               agent = $2,
+              project = $3,
               inactive_since = NULL,
               inactivity_reason = NULL,
               worker_id = NULL,
               lease_expires_at = NULL
         WHERE id = $1`,
-      [id, agent],
+      [id, agent, project],
     );
   });
 }
