@@ -49,8 +49,9 @@ docker rm -f k3s && make k3s-up
 Then:
 
 ```sh
-make web-dev        # http://127.0.0.1:4321
-make web-dev-logs   # in another shell
+make web-dev        # deploy the dev server
+make web-dev-pf
+make web-dev-logs   # follow logs in another shell
 make web-dev-down   # restore the built image; delete the source PV/PVC
 ```
 
@@ -77,7 +78,8 @@ readiness probe.
 
 Deployment is driven from the `wc` meta-repo (`make web`), which builds both
 images, imports them into k3s, creates the `wc-llm` and `wc-db` Secrets, applies
-`k8s/`, runs the `db-migrate` initContainer, and port-forwards the Service.
+`k8s/`, and runs the `db-migrate` initContainer.
+`make web-pf` port-forwards the Service.
 
 ## Security
 
