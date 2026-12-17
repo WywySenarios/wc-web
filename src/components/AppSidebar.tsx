@@ -2,6 +2,7 @@ import { House, LayoutDashboard, Plus, Server } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { MCPStatusBadge } from "@/components/MCPStatusBadge";
+import PlansPanel from "@/components/PlansPanel";
 import {
   Sidebar,
   SidebarContent,
@@ -15,15 +16,22 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import type { MCPStatus } from "@/lib/mcp";
+import type { PlanSummary } from "@/lib/plan-schema";
 
 export default function AppSidebar({
   currentPath,
   initialServers,
   initialError,
+  sessionId,
+  initialPlans,
+  initialPlansError,
 }: {
   currentPath: string;
   initialServers: MCPStatus[];
   initialError: string | null;
+  sessionId?: string;
+  initialPlans: PlanSummary[];
+  initialPlansError: string | null;
 }) {
   const [servers, setServers] = useState<MCPStatus[]>(initialServers);
   const [loadError, setLoadError] = useState<string | null>(initialError);
@@ -145,6 +153,14 @@ export default function AppSidebar({
             )}
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {sessionId && (
+          <PlansPanel
+            sessionId={sessionId}
+            initialPlans={initialPlans}
+            initialError={initialPlansError}
+          />
+        )}
       </SidebarContent>
 
       <SidebarRail />

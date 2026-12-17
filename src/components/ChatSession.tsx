@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import { primaryAgents } from "@/lib/agent-filter";
 import type { AgentInfo } from "@/lib/agents";
+import { emitPlanChanged, isPlanToolResult } from "@/lib/plan-events";
 import type { ProjectInfo } from "@/lib/projects";
 import type { SubagentMeta } from "@/lib/store";
 import { isActive } from "@/lib/status";
@@ -79,6 +80,7 @@ export default function ChatSession({
             })
             .catch((err) => console.warn("poll subagents:", err));
         }
+        if (isPlanToolResult(event)) emitPlanChanged(id);
       } catch (err) {
         console.warn("malformed event frame:", err);
       }

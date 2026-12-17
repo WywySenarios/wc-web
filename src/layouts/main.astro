@@ -2,6 +2,7 @@
 import AppShell from "@/components/AppShell";
 import { messageOf } from "@/lib/errors";
 import { listMCPStatuses, type MCPStatus } from "@/lib/mcp";
+import type { PlanSummary } from "@/lib/plan-schema";
 import type { RunStatus } from "@/lib/types";
 import "@/styles/global.css";
 
@@ -12,6 +13,8 @@ interface Props {
   barStatus?: RunStatus;
   barMeta?: string;
   barParentSessionId?: string;
+  plans?: PlanSummary[];
+  plansError?: string | null;
 }
 
 const {
@@ -21,6 +24,8 @@ const {
   barStatus,
   barMeta,
   barParentSessionId,
+  plans = [],
+  plansError = null,
 } = Astro.props;
 
 let servers: MCPStatus[] = [];
@@ -57,6 +62,8 @@ const defaultOpen = sidebarState !== "false";
       barStatus={barStatus}
       barMeta={barMeta}
       barParentSessionId={barParentSessionId}
+      plans={plans}
+      plansError={plansError}
     >
       <slot />
     </AppShell>

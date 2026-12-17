@@ -5,6 +5,7 @@ import SessionName from "@/components/SessionName";
 import { StatusBadge } from "@/components/StatusBadge";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { MCPStatus } from "@/lib/mcp";
+import type { PlanSummary } from "@/lib/plan-schema";
 import type { RunStatus } from "@/lib/types";
 
 export default function AppShell({
@@ -17,6 +18,8 @@ export default function AppShell({
   barStatus,
   barMeta,
   barParentSessionId,
+  plans,
+  plansError,
   children,
 }: {
   defaultOpen: boolean;
@@ -28,6 +31,8 @@ export default function AppShell({
   barStatus?: RunStatus;
   barMeta?: string;
   barParentSessionId?: string;
+  plans?: PlanSummary[];
+  plansError?: string | null;
   children: ReactNode;
 }) {
   const hasBar = barSessionId !== undefined && barStatus !== undefined;
@@ -37,6 +42,9 @@ export default function AppShell({
         currentPath={currentPath}
         initialServers={initialServers}
         initialError={initialError}
+        sessionId={barSessionId}
+        initialPlans={plans ?? []}
+        initialPlansError={plansError ?? null}
       />
       <div className="relative flex w-full min-w-0 flex-1 flex-col bg-background">
         <header className="sticky top-0 z-10 flex min-h-22 items-center gap-2 border-b bg-background px-4 py-2">
