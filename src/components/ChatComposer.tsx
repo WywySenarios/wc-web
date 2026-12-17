@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Send } from "lucide-react";
+import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -18,11 +19,15 @@ export default function ChatComposer({
   disabled = false,
   placeholder = "Send a message…",
   autoFocus = false,
+  pickers,
+  trailingPickers,
 }: {
   onSubmit: (message: string) => Promise<void>;
   disabled?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
+  pickers?: ReactNode;
+  trailingPickers?: ReactNode;
 }) {
   const {
     register,
@@ -64,7 +69,7 @@ export default function ChatComposer({
           <AlertDescription>{errors.root.message}</AlertDescription>
         </Alert>
       )}
-      <div className="flex items-end gap-2">
+      <div className="w-full rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
         <Textarea
           {...register("message")}
           onKeyDown={(event) => {
@@ -78,16 +83,22 @@ export default function ChatComposer({
           disabled={isSubmitting}
           aria-invalid={Boolean(errors.message)}
           aria-label="Message"
-          className="min-h-11"
+          className="max-h-80 min-h-11 resize-none overflow-y-auto border-0 bg-transparent focus-visible:ring-0 dark:bg-transparent"
         />
-        <Button
-          type="submit"
-          size="icon-lg"
-          disabled={!canSend}
-          aria-label="Send message"
-        >
-          {isSubmitting ? <Spinner /> : <Send />}
-        </Button>
+        <div className="flex items-center gap-2 px-2.5 pb-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {pickers}
+          </div>
+          {trailingPickers}
+          <Button
+            type="submit"
+            size="icon-lg"
+            disabled={!canSend}
+            aria-label="Send message"
+          >
+            {isSubmitting ? <Spinner /> : <Send />}
+          </Button>
+        </div>
       </div>
     </form>
   );

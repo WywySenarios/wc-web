@@ -2,6 +2,13 @@ import { useEffect, useState } from "react";
 
 import ChatComposer from "@/components/ChatComposer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { primaryAgents } from "@/lib/agent-filter";
 import type { AgentInfo } from "@/lib/agents";
@@ -103,42 +110,58 @@ export default function NewChat() {
     );
   }
 
+  const agentPicker = (
+    <Select
+      items={agents.map((option) => ({
+        value: option.name,
+        label: option.name,
+      }))}
+      value={agent}
+      onValueChange={(value) => setAgent(value ?? "")}
+    >
+      <SelectTrigger className="border-0 bg-transparent hover:bg-muted/50 dark:bg-transparent dark:hover:bg-muted/50">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {agents.map((option) => (
+          <SelectItem key={option.name} value={option.name}>
+            {option.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  const projectPicker = (
+    <Select
+      items={projects.map((option) => ({
+        value: option.name,
+        label: option.name,
+      }))}
+      value={project}
+      onValueChange={(value) => setProject(value ?? "")}
+    >
+      <SelectTrigger className="min-w-48 border-0 bg-transparent hover:bg-muted/50 dark:bg-transparent dark:hover:bg-muted/50">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {projects.map((option) => (
+          <SelectItem key={option.name} value={option.name}>
+            {option.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
   return (
-    <div className="space-y-4">
-      <label className="block space-y-1.5">
-        <span className="text-sm font-medium">Agent</span>
-        <select
-          value={agent}
-          onChange={(event) => setAgent(event.target.value)}
-          className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {agents.map((option) => (
-            <option key={option.name} value={option.name}>
-              {option.name} — {option.description}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block space-y-1.5">
-        <span className="text-sm font-medium">Project</span>
-        <select
-          value={project}
-          onChange={(event) => setProject(event.target.value)}
-          className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {projects.map((option) => (
-            <option key={option.name} value={option.name}>
-              {option.description
-                ? `${option.name} — ${option.description}`
-                : option.name}
-            </option>
-          ))}
-        </select>
-      </label>
+    <div className="flex flex-1 flex-col justify-center">
       <ChatComposer
         onSubmit={create}
         autoFocus
         placeholder="What should the agent do?"
+        pickers={projectPicker}
+        trailingPickers={agentPicker}
       />
     </div>
   );

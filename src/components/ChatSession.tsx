@@ -3,6 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import ChatComposer from "@/components/ChatComposer";
 import Transcript from "@/components/Transcript";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { primaryAgents } from "@/lib/agent-filter";
 import type { AgentInfo } from "@/lib/agents";
 import type { ProjectInfo } from "@/lib/projects";
@@ -158,58 +165,99 @@ export default function ChatSession({
     setStatus("pending");
   }
 
+  const agentPicker = agents.some((option) => option.name === agent) ? (
+    <Select
+      items={agents.map((option) => ({
+        value: option.name,
+        label: option.name,
+      }))}
+      value={agent}
+      onValueChange={(value) => setAgent(value ?? "")}
+    >
+      <SelectTrigger className="border-0 bg-transparent hover:bg-muted/50 dark:bg-transparent dark:hover:bg-muted/50">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {agents.map((option) => (
+          <SelectItem key={option.name} value={option.name}>
+            {option.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  ) : null;
+
+  const projectPicker =
+    projects.length > 0 ? (
+      <Select
+        items={projects.map((option) => ({
+          value: option.name,
+          label: option.name,
+        }))}
+        value={project}
+        onValueChange={(value) => setProject(value ?? "")}
+      >
+        <SelectTrigger className="min-w-48 border-0 bg-transparent hover:bg-muted/50 dark:bg-transparent dark:hover:bg-muted/50">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {projects.map((option) => (
+            <SelectItem key={option.name} value={option.name}>
+              {option.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : null;
+
+  if (entries.length === 0) {
+    return (
+      <div className="flex flex-1 flex-col justify-center gap-4">
+        {loadError && (
+          <Alert variant="destructive">
+            <AlertDescription>{loadError}</AlertDescription>
+          </Alert>
+        )}
+        {streamError && (
+          <Alert variant="destructive">
+            <AlertDescription>{streamError}</AlertDescription>
+          </Alert>
+        )}
+        <ChatComposer
+          onSubmit={send}
+          disabled={isActive(status) || !agent || !project}
+          placeholder="Message the agent…"
+          pickers={projectPicker}
+          trailingPickers={agentPicker}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      <Transcript
-        entries={entries}
-        status={status}
-        streamError={streamError}
-        subagents={subagentLinks}
-      />
-      {loadError && (
-        <Alert variant="destructive">
-          <AlertDescription>{loadError}</AlertDescription>
-        </Alert>
-      )}
-      {agents.some((option) => option.name === agent) && (
-        <label className="block space-y-1.5">
-          <span className="text-sm font-medium">Agent</span>
-          <select
-            value={agent}
-            onChange={(event) => setAgent(event.target.value)}
-            className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {agents.map((option) => (
-              <option key={option.name} value={option.name}>
-                {option.name} — {option.description}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {projects.length > 0 && (
-        <label className="block space-y-1.5">
-          <span className="text-sm font-medium">Project</span>
-          <select
-            value={project}
-            onChange={(event) => setProject(event.target.value)}
-            className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {projects.map((option) => (
-              <option key={option.name} value={option.name}>
-                {option.description
-                  ? `${option.name} — ${option.description}`
-                  : option.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <ChatComposer
-        onSubmit={send}
-        disabled={isActive(status) || !agent || !project}
-        placeholder="Message the agent…"
-      />
+    <div className="flex flex-1 flex-col gap-6">
+      <div className="flex-1 space-y-6">
+        <Transcript
+          entries={entries}
+          status={status}
+          streamError={streamError}
+          subagents={subagentLinks}
+        />
+        {loadError && (
+          <Alert variant="destructive">
+            <AlertDescription>{loadError}</AlertDescription>
+          </Alert>
+        )}
+      </div>
+      <div className="sticky bottom-0 z-10 space-y-2 bg-background pt-2 pb-2">
+        <ChatComposer
+          onSubmit={send}
+          disabled={isActive(status) || !agent || !project}
+          placeholder="Message the agent…"
+          pickers={projectPicker}
+          trailingPickers={agentPicker}
+        />
+      </div>
     </div>
   );
 }
