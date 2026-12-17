@@ -15,6 +15,9 @@ if (!isValidRunId(id)) return Astro.redirect("/");
 
 const meta = await readMeta(id);
 const status = meta?.status ?? "pending";
+const metaLine = meta
+  ? `Created ${new Date(meta.createdAt).toLocaleString()} · agent ${meta.agent} · project ${meta.project}`
+  : "Starting…";
 
 let subagents: SubagentMeta[] = [];
 let subagentsError: string | null = null;
@@ -25,7 +28,16 @@ try {
 }
 ---
 
-<Main title={meta?.name ?? id}>
+<Main
+  title={meta?.name ?? id}
+  barSessionId={id}
+  barInitialName={meta?.name}
+  barStatus={status}
+  barMeta={metaLine}
+  barParentSessionId={
+    meta?.source === "subagent" ? meta.parentSessionId : undefined
+  }
+>
   <main class="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-12">
     <a href="/" class="text-sm text-muted-foreground hover:text-foreground">
       ← Back
@@ -36,11 +48,7 @@ try {
         <SessionName client:load id={id} initialName={meta?.name} />
         <StatusBadge status={status} />
       </div>
-      <p class="text-muted-foreground">
-        {meta
-          ? `Created ${new Date(meta.createdAt).toLocaleString()} · agent ${meta.agent} · project ${meta.project}`
-          : "Starting…"}
-      </p>
+      <p class="text-muted-foreground">{metaLine}</p>
       {meta?.source === "subagent" && meta.parentSessionId && (
         <p class="text-sm">
           <a

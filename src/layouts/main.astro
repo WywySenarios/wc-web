@@ -2,13 +2,26 @@
 import AppShell from "@/components/AppShell";
 import { messageOf } from "@/lib/errors";
 import { listMCPStatuses, type MCPStatus } from "@/lib/mcp";
+import type { RunStatus } from "@/lib/types";
 import "@/styles/global.css";
 
 interface Props {
   title?: string;
+  barSessionId?: string;
+  barInitialName?: string;
+  barStatus?: RunStatus;
+  barMeta?: string;
+  barParentSessionId?: string;
 }
 
-const { title = "wc" } = Astro.props;
+const {
+  title = "wc",
+  barSessionId,
+  barInitialName,
+  barStatus,
+  barMeta,
+  barParentSessionId,
+} = Astro.props;
 
 let servers: MCPStatus[] = [];
 let mcpError: string | null = null;
@@ -39,6 +52,11 @@ const defaultOpen = sidebarState !== "false";
       currentPath={Astro.url.pathname}
       initialServers={servers}
       initialError={mcpError}
+      barSessionId={barSessionId}
+      barInitialName={barInitialName}
+      barStatus={barStatus}
+      barMeta={barMeta}
+      barParentSessionId={barParentSessionId}
     >
       <slot />
     </AppShell>
