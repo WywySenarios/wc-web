@@ -3,8 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import ChatComposer from "@/components/ChatComposer";
 import Transcript from "@/components/Transcript";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { primaryAgents } from "@/lib/agent-filter";
 import type { AgentInfo } from "@/lib/agents";
 import type { ProjectInfo } from "@/lib/projects";
+import type { SubagentMeta } from "@/lib/store";
 import { isActive } from "@/lib/status";
 import { buildEntries } from "@/lib/transcript";
 import type { HarnessEvent, RunStatus } from "@/lib/types";
@@ -14,11 +16,13 @@ export default function ChatSession({
   initialStatus,
   initialAgent,
   initialProject,
+  initialSubagents = [],
 }: {
   id: string;
   initialStatus: RunStatus;
   initialAgent?: string;
   initialProject?: string;
+  initialSubagents?: SubagentMeta[];
 }) {
   const [events, setEvents] = useState<HarnessEvent[]>([]);
   const [status, setStatus] = useState<RunStatus>(initialStatus);
@@ -27,6 +31,7 @@ export default function ChatSession({
   const [agent, setAgent] = useState(initialAgent ?? "");
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [project, setProject] = useState(initialProject ?? "");
+  const [subagents, setSubagents] = useState<SubagentMeta[]>(initialSubagents);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,6 +60,18 @@ export default function ChatSession({
           setStatus(event.reason === "answer" ? "idle" : "failure");
         }
         if (event.type === "error") setStreamError(event.message);
+        if (event.type === "tool_result" && event.name === "task") {
+          void fetch(`/api/sessions/${id}/subagents`, { cache: "no-store" })
+            .then((response) =>
+              response.ok
+                ? (response.json() as Promise<{ subagents: SubagentMeta[] }>)
+                : null,
+            )
+            .then((data) => {
+              if (data) setSubagents(data.subagents);
+            })
+            .catch((err) => console.warn("poll subagents:", err));
+        }
       } catch (err) {
         console.warn("malformed event frame:", err);
       }
@@ -90,11 +107,12 @@ export default function ChatSession({
           projects: ProjectInfo[];
         };
         if (cancelled) return;
-        setAgents(agentData.agents);
+        const selectable = primaryAgents(agentData.agents);
+        setAgents(selectable);
         setAgent((current) =>
           agentData.agents.some((option) => option.name === current)
             ? current
-            : (agentData.agents[0]?.name ?? ""),
+            : (selectable[0]?.name ?? ""),
         );
         setProjects(projectData.projects);
         setProject((current) =>
@@ -115,6 +133,15 @@ export default function ChatSession({
   }, []);
 
   const entries = useMemo(() => buildEntries(events), [events]);
+  const subagentLinks = useMemo(() => {
+    const links: Record<string, { id: string; agent: string }> = {};
+    for (const subagent of subagents) {
+      if (subagent.callId) {
+        links[subagent.callId] = { id: subagent.id, agent: subagent.agent };
+      }
+    }
+    return links;
+  }, [subagents]);
 
   async function send(message: string): Promise<void> {
     const response = await fetch(`/api/sessions/${id}/messages`, {
@@ -133,13 +160,18 @@ export default function ChatSession({
 
   return (
     <div className="space-y-6">
-      <Transcript entries={entries} status={status} streamError={streamError} />
+      <Transcript
+        entries={entries}
+        status={status}
+        streamError={streamError}
+        subagents={subagentLinks}
+      />
       {loadError && (
         <Alert variant="destructive">
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
       )}
-      {agents.length > 0 && (
+      {agents.some((option) => option.name === agent) && (
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">Agent</span>
           <select

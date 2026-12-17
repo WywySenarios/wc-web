@@ -8,7 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { messageOf } from "@/lib/errors";
 import { readSessionMCP, type MCPStatus } from "@/lib/mcp";
 import { isValidRunId } from "@/lib/session";
-import { readMeta } from "@/lib/store";
+import { readMeta, readSubagents, type SubagentMeta } from "@/lib/store";
 
 export const prerender = false;
 
@@ -17,6 +17,14 @@ if (!isValidRunId(id)) return Astro.redirect("/");
 
 const meta = await readMeta(id);
 const status = meta?.status ?? "pending";
+
+let subagents: SubagentMeta[] = [];
+let subagentsError: string | null = null;
+try {
+  subagents = await readSubagents(id);
+} catch (err) {
+  subagentsError = messageOf(err);
+}
 
 let mcpServers: MCPStatus[] = [];
 let mcpError: string | null = null;
@@ -43,7 +51,23 @@ try {
           ? `Created ${new Date(meta.createdAt).toLocaleString()} · agent ${meta.agent} · project ${meta.project}`
           : "Starting…"}
       </p>
+      {meta?.source === "subagent" && meta.parentSessionId && (
+        <p class="text-sm">
+          <a
+            href={`/sessions/${meta.parentSessionId}`}
+            class="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            ↳ subagent of {meta.parentSessionId}
+          </a>
+        </p>
+      )}
     </header>
+
+    {subagentsError && (
+      <Alert variant="destructive">
+        <AlertDescription>{subagentsError}</AlertDescription>
+      </Alert>
+    )}
 
     {mcpError ? (
       <Alert variant="destructive">
@@ -59,6 +83,7 @@ try {
       initialStatus={status}
       initialAgent={meta?.agent}
       initialProject={meta?.project}
+      initialSubagents={subagents}
     />
   </main>
 </Main>

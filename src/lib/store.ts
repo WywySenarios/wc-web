@@ -1,12 +1,14 @@
 import type { PoolClient } from "pg";
 
 import { query, transaction } from "@/lib/db";
+import type { RunFilters } from "@/lib/filters";
 import { isValidRunId } from "@/lib/session";
 import { isActive } from "@/lib/status";
 import type {
   HarnessEvent,
   InactivityReason,
   RunMeta,
+  RunSource,
   RunStatus,
 } from "@/lib/types";
 
@@ -18,6 +20,8 @@ interface SessionRow {
   status: RunStatus;
   agent: string;
   project: string;
+  source: RunSource;
+  parent_session_id: string | null;
   created_at: Date | string;
   inactive_since: Date | string | null;
   inactivity_reason: InactivityReason | null;
@@ -63,6 +67,8 @@ function toMeta(row: SessionRow): RunMeta {
     name: row.name ?? undefined,
     agent: row.agent,
     project: row.project,
+    source: row.source,
+    parentSessionId: row.parent_session_id ?? undefined,
     createdAt: iso(row.created_at),
     status: row.status,
     inactiveSince:
@@ -76,21 +82,46 @@ function requireId(id: string): string {
   return id;
 }
 
-export async function listRuns(limit = 100): Promise<RunMeta[]> {
+export async function listRuns(
+  filters: RunFilters = {},
+  limit = 100,
+): Promise<RunMeta[]> {
   const bounded = Math.min(Math.max(Math.trunc(limit), 1), MAX_RUNS);
+  const conditions: string[] = [];
+  const values: unknown[] = [];
+  if (filters.from) {
+    values.push(filters.from);
+    conditions.push(`created_at >= $${values.length}::date`);
+  }
+  if (filters.to) {
+    values.push(filters.to);
+    conditions.push(
+      `created_at < ($${values.length}::date + interval '1 day')`,
+    );
+  }
+  if (filters.source) {
+    values.push(filters.source);
+    conditions.push(`source = $${values.length}`);
+  }
+  values.push(bounded);
+  const where =
+    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const result = await query<SessionRow>(
-    `SELECT id, name, status, agent, project, created_at, inactive_since, inactivity_reason
+    `SELECT id, name, status, agent, project, source, parent_session_id,
+            created_at, inactive_since, inactivity_reason
        FROM sessions
+       ${where}
       ORDER BY created_at DESC
-      LIMIT $1`,
-    [bounded],
+      LIMIT $${values.length}`,
+    values,
   );
   return result.rows.map(toMeta);
 }
 
 export async function readMeta(id: string): Promise<RunMeta | null> {
   const result = await query<SessionRow>(
-    `SELECT id, name, status, agent, project, created_at, inactive_since, inactivity_reason
+    `SELECT id, name, status, agent, project, source, parent_session_id,
+            created_at, inactive_since, inactivity_reason
        FROM sessions
       WHERE id = $1`,
     [requireId(id)],
@@ -174,7 +205,8 @@ export async function createConversation(
   requireId(id);
   await transaction(async (client) => {
     await client.query(
-      `INSERT INTO sessions (id, status, agent, project) VALUES ($1, 'pending', $2, $3)`,
+      `INSERT INTO sessions (id, status, agent, project, source)
+       VALUES ($1, 'pending', $2, $3, 'manual')`,
       [id, agent, project],
     );
     await insertUserMessage(client, id, message);
@@ -215,6 +247,39 @@ export async function appendUserMessage(
       [id, agent, project],
     );
   });
+}
+
+export interface SubagentMeta {
+  id: string;
+  name?: string;
+  agent: string;
+  status: RunStatus;
+  callId?: string;
+}
+
+/** List child sessions spawned from parentId, with the parent's tool-call id. */
+export async function readSubagents(parentId: string): Promise<SubagentMeta[]> {
+  const result = await query<{
+    id: string;
+    name: string | null;
+    agent: string;
+    status: RunStatus;
+    call_id: string | null;
+  }>(
+    `SELECT s.id, s.name, s.agent, s.status, c.call_id
+       FROM sessions s
+       LEFT JOIN event_tool_call c ON c.event_id = s.parent_tool_call_id
+      WHERE s.parent_session_id = $1
+      ORDER BY s.created_at ASC`,
+    [requireId(parentId)],
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    name: row.name ?? undefined,
+    agent: row.agent,
+    status: row.status,
+    callId: row.call_id ?? undefined,
+  }));
 }
 
 function toEvent(row: EventRow): HarnessEvent {

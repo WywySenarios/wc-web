@@ -3,15 +3,18 @@ import RunList from "@/components/RunList";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import Main from "@/layouts/main.astro";
 import { messageOf } from "@/lib/errors";
+import { parseRunFilters, type RunFilters } from "@/lib/filters";
 import { listRuns } from "@/lib/store";
 import type { RunMeta } from "@/lib/types";
 
 export const prerender = false;
 
 let runs: RunMeta[] = [];
+let filters: RunFilters = {};
 let loadError: string | null = null;
 try {
-  runs = await listRuns();
+  filters = parseRunFilters(Astro.url.searchParams);
+  runs = await listRuns(filters);
 } catch (err) {
   loadError = messageOf(err);
 }
@@ -38,6 +41,6 @@ try {
       </Alert>
     )}
 
-    <RunList client:load initial={runs} />
+    <RunList client:load initial={runs} initialFilters={filters} />
   </main>
 </Main>

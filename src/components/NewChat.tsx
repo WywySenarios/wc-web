@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import ChatComposer from "@/components/ChatComposer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
+import { primaryAgents } from "@/lib/agent-filter";
 import type { AgentInfo } from "@/lib/agents";
 import type { ProjectInfo } from "@/lib/projects";
 
@@ -35,8 +36,9 @@ export default function NewChat() {
           projects: ProjectInfo[];
         };
         if (cancelled) return;
-        setAgents(agentData.agents);
-        setAgent(agentData.agents[0]?.name ?? "");
+        const selectable = primaryAgents(agentData.agents);
+        setAgents(selectable);
+        setAgent(selectable[0]?.name ?? "");
         setProjects(projectData.projects);
         setProject(projectData.projects[0]?.name ?? "");
         setLoaded(true);

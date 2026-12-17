@@ -1,5 +1,7 @@
 export type RunStatus = "pending" | "active" | "idle" | "failure" | "unknown";
 
+export type RunSource = "manual" | "subagent";
+
 export type InactivityReason =
   "answer" | "failed" | "max_turns" | "interrupted";
 
@@ -8,6 +10,8 @@ export interface RunMeta {
   name?: string;
   agent: string;
   project: string;
+  source: RunSource;
+  parentSessionId?: string;
   createdAt: string;
   status: RunStatus;
   inactiveSince?: string;

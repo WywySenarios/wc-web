@@ -23,10 +23,21 @@ afterEach(async () => {
 describe("listAgents", () => {
   it("reads the roster", async () => {
     const dir = await roster(
-      "agents:\n  - name: scribe\n    description: Writes code.\n",
+      "agents:\n  - name: ex-agent-1\n    description: Writes code.\n    subagent: false\n    primary: true\n  - name: ex-agent-2\n    description: Tests.\n    subagent: true\n    primary: false\n",
     );
     await expect(listAgents(dir)).resolves.toEqual([
-      { name: "scribe", description: "Writes code." },
+      {
+        name: "ex-agent-1",
+        description: "Writes code.",
+        subagent: false,
+        primary: true,
+      },
+      {
+        name: "ex-agent-2",
+        description: "Tests.",
+        subagent: true,
+        primary: false,
+      },
     ]);
   });
 
@@ -44,8 +55,10 @@ describe("listAgents", () => {
 
 describe("hasAgent", () => {
   it("matches by name", () => {
-    const agents = [{ name: "scribe", description: "" }];
-    expect(hasAgent(agents, "scribe")).toBe(true);
-    expect(hasAgent(agents, "reviewer")).toBe(false);
+    const agents = [
+      { name: "ex-agent-1", description: "", subagent: false, primary: true },
+    ];
+    expect(hasAgent(agents, "ex-agent-1")).toBe(true);
+    expect(hasAgent(agents, "ex-agent-2")).toBe(false);
   });
 });

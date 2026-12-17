@@ -1,14 +1,16 @@
 import type { APIRoute } from "astro";
 
+import { parseRunFilters } from "@/lib/filters";
 import { errorResponse, json, readMessage } from "@/lib/http";
 import { createRun } from "@/lib/runs";
 import { listRuns } from "@/lib/store";
 
 export const prerender = false;
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ url }) => {
   try {
-    return json({ runs: await listRuns() });
+    const filters = parseRunFilters(url.searchParams);
+    return json({ runs: await listRuns(filters) });
   } catch (err) {
     return errorResponse(err);
   }

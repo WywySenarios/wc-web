@@ -8,6 +8,7 @@ import {
   readEvents,
   readMeta,
   readStatus,
+  readSubagents,
   renameConversation,
   SessionBusyError,
   SessionNotFoundError,
@@ -95,6 +96,7 @@ describe.skipIf(!enabled)("store", () => {
       status: "active",
       agent: "scribe",
       project: "fuse-test-project",
+      source: "manual",
     });
     await expect(readStatus(id)).resolves.toBe("active");
   });
@@ -213,6 +215,68 @@ describe.skipIf(!enabled)("store", () => {
     await expect(
       renameConversation(`ex-missing-${Date.now()}`, "ex-name"),
     ).rejects.toBeInstanceOf(SessionNotFoundError);
+  });
+
+  it("reads subagent metadata and filters runs by source and date", async () => {
+    const parent = `ex-sub-parent-${Date.now()}`;
+    const child = `ex-sub-child-${Date.now()}`;
+    try {
+      await query(
+        `INSERT INTO sessions (id, status, project, created_at)
+         VALUES ($1, 'pending', 'fuse-test-project', '2020-01-02T12:00:00Z')`,
+        [parent],
+      );
+      const call = await query<{ id: string }>(
+        `INSERT INTO events (session_id, seq, type)
+         VALUES ($1, 0, 'tool_call') RETURNING id`,
+        [parent],
+      );
+      await query(
+        `INSERT INTO event_tool_call
+           (event_id, event_type, call_id, name, arguments)
+         VALUES ($1, 'tool_call', 'ex-sub-call', 'task', '{}')`,
+        [call.rows[0].id],
+      );
+      await query(
+        `INSERT INTO sessions
+           (id, status, project, agent, source, parent_session_id,
+            parent_tool_call_id, created_at)
+         VALUES ($1, 'pending', 'fuse-test-project', 'red', 'subagent', $2, $3,
+                 '2020-01-02T12:00:00Z')`,
+        [child, parent, call.rows[0].id],
+      );
+
+      await expect(readMeta(child)).resolves.toMatchObject({
+        source: "subagent",
+        parentSessionId: parent,
+      });
+      await expect(readSubagents(parent)).resolves.toEqual([
+        {
+          id: child,
+          agent: "red",
+          status: "pending",
+          callId: "ex-sub-call",
+        },
+      ]);
+
+      const subagentRuns = await listRuns({ source: "subagent" }, 1000);
+      expect(subagentRuns.some((run) => run.id === child)).toBe(true);
+      expect(subagentRuns.some((run) => run.id === parent)).toBe(false);
+
+      const manualRuns = await listRuns({ source: "manual" }, 1000);
+      expect(manualRuns.some((run) => run.id === parent)).toBe(true);
+      expect(manualRuns.some((run) => run.id === child)).toBe(false);
+
+      const sameDay = await listRuns(
+        { from: "2020-01-02", to: "2020-01-02" },
+        1000,
+      );
+      expect(sameDay.some((run) => run.id === child)).toBe(true);
+      const nextDay = await listRuns({ from: "2020-01-03" }, 1000);
+      expect(nextDay.some((run) => run.id === child)).toBe(false);
+    } finally {
+      await query(`DELETE FROM sessions WHERE id IN ($1, $2)`, [parent, child]);
+    }
   });
 
   it("rejects an invalid id", async () => {

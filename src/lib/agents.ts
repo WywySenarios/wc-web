@@ -7,11 +7,15 @@ import { parse } from "yaml";
 export interface AgentInfo {
   name: string;
   description: string;
+  subagent: boolean;
+  primary: boolean;
 }
 
 interface RosterEntry {
   name: string;
   description: string;
+  subagent: boolean;
+  primary: boolean;
 }
 
 interface Roster {
@@ -25,7 +29,12 @@ interface Roster {
 export async function listAgents(dir = WC_AGENTS_DIR): Promise<AgentInfo[]> {
   const text = await readFile(join(dir, "agents.yaml"), "utf8");
   const roster = parse(text) as Roster;
-  return roster.agents.map(({ name, description }) => ({ name, description }));
+  return roster.agents.map(({ name, description, subagent, primary }) => ({
+    name,
+    description,
+    subagent,
+    primary,
+  }));
 }
 
 export function hasAgent(agents: AgentInfo[], name: string): boolean {
