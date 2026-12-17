@@ -1,4 +1,7 @@
 ---
+import AppShell from "@/components/AppShell";
+import { messageOf } from "@/lib/errors";
+import { listMCPStatuses, type MCPStatus } from "@/lib/mcp";
 import "@/styles/global.css";
 
 interface Props {
@@ -6,6 +9,19 @@ interface Props {
 }
 
 const { title = "wc" } = Astro.props;
+
+let servers: MCPStatus[] = [];
+let mcpError: string | null = null;
+try {
+  servers = await listMCPStatuses();
+} catch (err) {
+  mcpError = messageOf(err);
+}
+
+// UI-only preference written by ShadCN's SidebarProvider.
+// Anything other than "false" falls back to open.
+const sidebarState = Astro.cookies.get("sidebar_state")?.value;
+const defaultOpen = sidebarState !== "false";
 ---
 
 <!doctype html>
@@ -17,6 +33,14 @@ const { title = "wc" } = Astro.props;
     <title>{title}</title>
   </head>
   <body class="min-h-screen bg-background text-foreground antialiased">
-    <slot />
+    <AppShell
+      client:load
+      defaultOpen={defaultOpen}
+      currentPath={Astro.url.pathname}
+      initialServers={servers}
+      initialError={mcpError}
+    >
+      <slot />
+    </AppShell>
   </body>
 </html>

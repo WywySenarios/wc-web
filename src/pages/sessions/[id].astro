@@ -2,11 +2,9 @@
 import Main from "@/layouts/main.astro";
 import { StatusBadge } from "@/components/StatusBadge";
 import ChatSession from "@/components/ChatSession";
-import MCPStatusList from "@/components/MCPStatusList";
 import SessionName from "@/components/SessionName";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { messageOf } from "@/lib/errors";
-import { readSessionMCP, type MCPStatus } from "@/lib/mcp";
 import { isValidRunId } from "@/lib/session";
 import { readMeta, readSubagents, type SubagentMeta } from "@/lib/store";
 
@@ -24,14 +22,6 @@ try {
   subagents = await readSubagents(id);
 } catch (err) {
   subagentsError = messageOf(err);
-}
-
-let mcpServers: MCPStatus[] = [];
-let mcpError: string | null = null;
-try {
-  mcpServers = await readSessionMCP(id);
-} catch (err) {
-  mcpError = messageOf(err);
 }
 ---
 
@@ -67,14 +57,6 @@ try {
       <Alert variant="destructive">
         <AlertDescription>{subagentsError}</AlertDescription>
       </Alert>
-    )}
-
-    {mcpError ? (
-      <Alert variant="destructive">
-        <AlertDescription>{mcpError}</AlertDescription>
-      </Alert>
-    ) : (
-      <MCPStatusList client:load initial={mcpServers} sessionId={id} />
     )}
 
     <ChatSession
