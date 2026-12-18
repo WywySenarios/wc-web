@@ -20,6 +20,23 @@ export default defineConfig({
         access: "secret",
         min: 1,
       }),
+      WC_LLM_PROVIDERS: envField.string({
+        context: "server",
+        access: "secret",
+        min: 1,
+      }),
+      WC_DEFAULT_MODEL: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+        max: 255,
+      }),
+      WC_REASONING_EFFORTS_CONFIG: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+        max: 4096,
+      }),
       DATABASE_HOST: envField.string({
         context: "server",
         access: "secret",

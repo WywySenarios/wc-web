@@ -33,7 +33,7 @@ function rethrowBadRequest(err: unknown): never {
 }
 
 /**
- * Read a JSON `{ message, agent, project }` body.
+ * Read a JSON `{ message, agent, project, model, reasoning_effort? }` body.
  * Throws BadRequest when the body is not JSON or fails validation.
  */
 export async function readMessage(request: Request): Promise<MessageBody> {

@@ -139,11 +139,20 @@ describe.skipIf(!enabled)("store", () => {
   it("creates a conversation with its first message", async () => {
     const created = `ex-created-${Date.now()}`;
     try {
-      await createConversation(created, "ex-hello", "reviewer", "wc");
+      await createConversation(
+        created,
+        "ex-hello",
+        "reviewer",
+        "wc",
+        "ex-model",
+        "none",
+      );
       await expect(readStatus(created)).resolves.toBe("pending");
       await expect(readMeta(created)).resolves.toMatchObject({
         agent: "reviewer",
         project: "wc",
+        model: "ex-model",
+        reasoningEffort: "none",
       });
       await expect(readEvents(created)).resolves.toEqual([
         { type: "user_message", text: "ex-hello", seq: 0 },
@@ -161,11 +170,20 @@ describe.skipIf(!enabled)("store", () => {
          VALUES ($1, 'idle', 'fuse-test-project', now(), 'answer')`,
         [chat],
       );
-      await appendUserMessage(chat, "ex-next", "reviewer", "wc");
+      await appendUserMessage(
+        chat,
+        "ex-next",
+        "reviewer",
+        "wc",
+        "ex-model",
+        "high",
+      );
       await expect(readStatus(chat)).resolves.toBe("pending");
       await expect(readMeta(chat)).resolves.toMatchObject({
         agent: "reviewer",
         project: "wc",
+        model: "ex-model",
+        reasoningEffort: "high",
       });
       await expect(readEvents(chat)).resolves.toEqual([
         { type: "user_message", text: "ex-next", seq: 0 },
@@ -184,7 +202,13 @@ describe.skipIf(!enabled)("store", () => {
         [busy],
       );
       await expect(
-        appendUserMessage(busy, "ex-next", "scribe", "fuse-test-project"),
+        appendUserMessage(
+          busy,
+          "ex-next",
+          "scribe",
+          "fuse-test-project",
+          "ex-model",
+        ),
       ).rejects.toBeInstanceOf(SessionBusyError);
     } finally {
       await query(`DELETE FROM sessions WHERE id = $1`, [busy]);
@@ -282,10 +306,10 @@ describe.skipIf(!enabled)("store", () => {
   it("rejects an invalid id", async () => {
     await expect(readMeta("../etc")).rejects.toThrow("invalid run id");
     await expect(
-      createConversation("../etc", "ex", "scribe", "wc"),
+      createConversation("../etc", "ex", "scribe", "wc", "ex-model"),
     ).rejects.toThrow("invalid run id");
     await expect(
-      appendUserMessage("../etc", "ex", "scribe", "wc"),
+      appendUserMessage("../etc", "ex", "scribe", "wc", "ex-model"),
     ).rejects.toThrow("invalid run id");
     await expect(renameConversation("../etc", "ex")).rejects.toThrow(
       "invalid run id",

@@ -75,7 +75,7 @@ export default function ChatComposer({
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              void submit();
+              if (canSend) void submit();
             }
           }}
           placeholder={placeholder}

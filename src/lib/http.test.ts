@@ -12,7 +12,7 @@ function jsonRequest(body: string): Request {
 }
 
 describe("readMessage", () => {
-  it("returns the trimmed message, agent, and project", async () => {
+  it("returns the trimmed message, agent, project, and model", async () => {
     await expect(
       readMessage(
         jsonRequest(
@@ -20,6 +20,7 @@ describe("readMessage", () => {
             message: "  ex-hello  ",
             agent: " scribe ",
             project: " wc ",
+            model: " ex-model ",
           }),
         ),
       ),
@@ -27,6 +28,29 @@ describe("readMessage", () => {
       message: "ex-hello",
       agent: "scribe",
       project: "wc",
+      model: "ex-model",
+    });
+  });
+
+  it("accepts a trimmed reasoning_effort", async () => {
+    await expect(
+      readMessage(
+        jsonRequest(
+          JSON.stringify({
+            message: "ex-hello",
+            agent: "scribe",
+            project: "wc",
+            model: "ex-model",
+            reasoning_effort: " none ",
+          }),
+        ),
+      ),
+    ).resolves.toEqual({
+      message: "ex-hello",
+      agent: "scribe",
+      project: "wc",
+      model: "ex-model",
+      reasoning_effort: "none",
     });
   });
 
@@ -61,6 +85,20 @@ describe("readMessage", () => {
     await expect(
       readMessage(
         jsonRequest(JSON.stringify({ message: "ex-hello", agent: "scribe" })),
+      ),
+    ).rejects.toBeInstanceOf(BadRequest);
+  });
+
+  it("throws BadRequest without a model", async () => {
+    await expect(
+      readMessage(
+        jsonRequest(
+          JSON.stringify({
+            message: "ex-hello",
+            agent: "scribe",
+            project: "wc",
+          }),
+        ),
       ),
     ).rejects.toBeInstanceOf(BadRequest);
   });

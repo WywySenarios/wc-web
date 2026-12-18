@@ -1,5 +1,6 @@
 import { hasAgent, listAgents } from "@/lib/agents";
 import { BadRequest } from "@/lib/errors";
+import { hasModel, listModels, supportsReasoningEffort } from "@/lib/providers";
 import { hasProject, listProjects } from "@/lib/projects";
 import { newRunId } from "@/lib/session";
 import {
@@ -29,10 +30,25 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function validateReasoningEffort(
+  models: Awaited<ReturnType<typeof listModels>>,
+  model: string,
+  reasoningEffort: string,
+): void {
+  if (
+    reasoningEffort !== "" &&
+    !supportsReasoningEffort(models, model, reasoningEffort)
+  ) {
+    throw new BadRequest(`unknown reasoning effort: ${reasoningEffort}`);
+  }
+}
+
 export async function createRun(
   message: string,
   agent: string,
   project: string,
+  model: string,
+  reasoningEffort = "",
 ): Promise<CreateResult> {
   if (!hasAgent(await listAgents(), agent)) {
     throw new BadRequest(`unknown agent: ${agent}`);
@@ -40,8 +56,14 @@ export async function createRun(
   if (!hasProject(await listProjects(), project)) {
     throw new BadRequest(`unknown project: ${project}`);
   }
+  const models = await listModels();
+  if (!hasModel(models, model)) {
+    throw new BadRequest(`unknown model: ${model}`);
+  }
+  const effort = reasoningEffort.trim();
+  validateReasoningEffort(models, model, effort);
   const id = newRunId();
-  await createConversation(id, message, agent, project);
+  await createConversation(id, message, agent, project, model, effort);
   return { status: 202, body: { id } };
 }
 
@@ -50,6 +72,8 @@ export async function appendRunMessage(
   message: string,
   agent: string,
   project: string,
+  model: string,
+  reasoningEffort = "",
 ): Promise<void> {
   if (!hasAgent(await listAgents(), agent)) {
     throw new BadRequest(`unknown agent: ${agent}`);
@@ -57,7 +81,13 @@ export async function appendRunMessage(
   if (!hasProject(await listProjects(), project)) {
     throw new BadRequest(`unknown project: ${project}`);
   }
-  await appendUserMessage(id, message, agent, project);
+  const models = await listModels();
+  if (!hasModel(models, model)) {
+    throw new BadRequest(`unknown model: ${model}`);
+  }
+  const effort = reasoningEffort.trim();
+  validateReasoningEffort(models, model, effort);
+  await appendUserMessage(id, message, agent, project, model, effort);
 }
 
 /**

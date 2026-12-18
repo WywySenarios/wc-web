@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import ChatComposer from "@/components/ChatComposer";
+import ModelPicker from "@/components/ModelPicker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Select,
@@ -12,6 +13,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { primaryAgents } from "@/lib/agent-filter";
 import type { AgentInfo } from "@/lib/agents";
+import { reconcileReasoningEffort } from "@/lib/model-selection";
+import type { ModelInfo } from "@/lib/providers";
 import type { ProjectInfo } from "@/lib/projects";
 
 export default function NewChat() {
@@ -19,6 +22,9 @@ export default function NewChat() {
   const [agent, setAgent] = useState("");
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [project, setProject] = useState("");
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [model, setModel] = useState("");
+  const [reasoningEffort, setReasoningEffort] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -26,15 +32,20 @@ export default function NewChat() {
     let cancelled = false;
     async function load(): Promise<void> {
       try {
-        const [agentsResponse, projectsResponse] = await Promise.all([
-          fetch("/api/agents", { cache: "no-store" }),
-          fetch("/api/projects", { cache: "no-store" }),
-        ]);
+        const [agentsResponse, projectsResponse, modelsResponse] =
+          await Promise.all([
+            fetch("/api/agents", { cache: "no-store" }),
+            fetch("/api/projects", { cache: "no-store" }),
+            fetch("/api/models", { cache: "no-store" }),
+          ]);
         if (!agentsResponse.ok) {
           throw new Error(`Request failed (${agentsResponse.status})`);
         }
         if (!projectsResponse.ok) {
           throw new Error(`Request failed (${projectsResponse.status})`);
+        }
+        if (!modelsResponse.ok) {
+          throw new Error(`Request failed (${modelsResponse.status})`);
         }
         const agentData = (await agentsResponse.json()) as {
           agents: AgentInfo[];
@@ -42,12 +53,22 @@ export default function NewChat() {
         const projectData = (await projectsResponse.json()) as {
           projects: ProjectInfo[];
         };
+        const modelData = (await modelsResponse.json()) as {
+          models: ModelInfo[];
+          defaultModel?: string | null;
+        };
         if (cancelled) return;
         const selectable = primaryAgents(agentData.agents);
         setAgents(selectable);
         setAgent(selectable[0]?.name ?? "");
         setProjects(projectData.projects);
         setProject(projectData.projects[0]?.name ?? "");
+        const defaultModel = modelData.defaultModel ?? "";
+        setModels(modelData.models);
+        setModel(defaultModel);
+        setReasoningEffort(
+          reconcileReasoningEffort(modelData.models, defaultModel),
+        );
         setLoaded(true);
       } catch (err) {
         if (!cancelled) {
@@ -61,11 +82,26 @@ export default function NewChat() {
     };
   }, []);
 
+  function changeModel(nextModel: string, effort?: string): void {
+    setModel(nextModel);
+    setReasoningEffort((current) =>
+      reconcileReasoningEffort(models, nextModel, effort ?? current),
+    );
+  }
+
   async function create(message: string): Promise<void> {
     const response = await fetch("/api/sessions", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message, agent, project }),
+      body: JSON.stringify({
+        message,
+        agent,
+        project,
+        model,
+        ...(reasoningEffort !== ""
+          ? { reasoning_effort: reasoningEffort }
+          : {}),
+      }),
     });
     const data = (await response.json().catch(() => ({}))) as {
       id?: string;
@@ -154,14 +190,33 @@ export default function NewChat() {
     </Select>
   );
 
+  const selectedModel = models.find((option) => option.id === model);
+  const missingEffort =
+    (selectedModel?.reasoningEfforts.length ?? 0) > 0 && reasoningEffort === "";
+
+  const modelPicker = (
+    <ModelPicker
+      models={models}
+      value={model}
+      reasoningEffort={reasoningEffort}
+      onChange={changeModel}
+    />
+  );
+
   return (
     <div className="flex flex-1 flex-col justify-center">
       <ChatComposer
         onSubmit={create}
         autoFocus
+        disabled={!agent || !project || !model || missingEffort}
         placeholder="What should the agent do?"
         pickers={projectPicker}
-        trailingPickers={agentPicker}
+        trailingPickers={
+          <>
+            {agentPicker}
+            {modelPicker}
+          </>
+        }
       />
     </div>
   );

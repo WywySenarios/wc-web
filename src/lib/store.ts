@@ -20,6 +20,8 @@ interface SessionRow {
   status: RunStatus;
   agent: string;
   project: string;
+  model: string | null;
+  reasoning_effort: string | null;
   source: RunSource;
   parent_session_id: string | null;
   created_at: Date | string;
@@ -67,6 +69,8 @@ function toMeta(row: SessionRow): RunMeta {
     name: row.name ?? undefined,
     agent: row.agent,
     project: row.project,
+    model: row.model ?? undefined,
+    reasoningEffort: row.reasoning_effort ?? undefined,
     source: row.source,
     parentSessionId: row.parent_session_id ?? undefined,
     createdAt: iso(row.created_at),
@@ -107,8 +111,8 @@ export async function listRuns(
   const where =
     conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const result = await query<SessionRow>(
-    `SELECT id, name, status, agent, project, source, parent_session_id,
-            created_at, inactive_since, inactivity_reason
+    `SELECT id, name, status, agent, project, model, reasoning_effort, source,
+            parent_session_id, created_at, inactive_since, inactivity_reason
        FROM sessions
        ${where}
       ORDER BY created_at DESC
@@ -120,8 +124,8 @@ export async function listRuns(
 
 export async function readMeta(id: string): Promise<RunMeta | null> {
   const result = await query<SessionRow>(
-    `SELECT id, name, status, agent, project, source, parent_session_id,
-            created_at, inactive_since, inactivity_reason
+    `SELECT id, name, status, agent, project, model, reasoning_effort, source,
+            parent_session_id, created_at, inactive_since, inactivity_reason
        FROM sessions
       WHERE id = $1`,
     [requireId(id)],
@@ -201,13 +205,16 @@ export async function createConversation(
   message: string,
   agent: string,
   project: string,
+  model: string,
+  reasoningEffort = "",
 ): Promise<void> {
   requireId(id);
   await transaction(async (client) => {
     await client.query(
-      `INSERT INTO sessions (id, status, agent, project, source)
-       VALUES ($1, 'pending', $2, $3, 'manual')`,
-      [id, agent, project],
+      `INSERT INTO sessions
+         (id, status, agent, project, model, reasoning_effort, source)
+       VALUES ($1, 'pending', $2, $3, $4, NULLIF($5, ''), 'manual')`,
+      [id, agent, project, model, reasoningEffort],
     );
     await insertUserMessage(client, id, message);
   });
@@ -222,6 +229,8 @@ export async function appendUserMessage(
   message: string,
   agent: string,
   project: string,
+  model: string,
+  reasoningEffort = "",
 ): Promise<void> {
   requireId(id);
   await transaction(async (client) => {
@@ -239,12 +248,14 @@ export async function appendUserMessage(
           SET status = 'pending',
               agent = $2,
               project = $3,
+              model = $4,
+              reasoning_effort = NULLIF($5, ''),
               inactive_since = NULL,
               inactivity_reason = NULL,
               worker_id = NULL,
               lease_expires_at = NULL
         WHERE id = $1`,
-      [id, agent, project],
+      [id, agent, project, model, reasoningEffort],
     );
   });
 }

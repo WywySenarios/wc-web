@@ -10,6 +10,8 @@ export interface RunMeta {
   name?: string;
   agent: string;
   project: string;
+  model?: string;
+  reasoningEffort?: string;
   source: RunSource;
   parentSessionId?: string;
   createdAt: string;

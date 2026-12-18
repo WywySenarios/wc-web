@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import ChatComposer from "@/components/ChatComposer";
+import ModelPicker from "@/components/ModelPicker";
 import Transcript from "@/components/Transcript";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -12,6 +13,8 @@ import {
 } from "@/components/ui/select";
 import { primaryAgents } from "@/lib/agent-filter";
 import type { AgentInfo } from "@/lib/agents";
+import { reconcileReasoningEffort } from "@/lib/model-selection";
+import type { ModelInfo } from "@/lib/providers";
 import { emitPlanChanged, isPlanToolResult } from "@/lib/plan-events";
 import type { ProjectInfo } from "@/lib/projects";
 import type { SubagentMeta } from "@/lib/store";
@@ -24,12 +27,16 @@ export default function ChatSession({
   initialStatus,
   initialAgent,
   initialProject,
+  initialModel,
+  initialReasoningEffort,
   initialSubagents = [],
 }: {
   id: string;
   initialStatus: RunStatus;
   initialAgent?: string;
   initialProject?: string;
+  initialModel?: string;
+  initialReasoningEffort?: string;
   initialSubagents?: SubagentMeta[];
 }) {
   const [events, setEvents] = useState<HarnessEvent[]>([]);
@@ -39,6 +46,12 @@ export default function ChatSession({
   const [agent, setAgent] = useState(initialAgent ?? "");
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [project, setProject] = useState(initialProject ?? "");
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [modelsLoaded, setModelsLoaded] = useState(false);
+  const [model, setModel] = useState(initialModel ?? "");
+  const [reasoningEffort, setReasoningEffort] = useState(
+    initialReasoningEffort ?? "",
+  );
   const [subagents, setSubagents] = useState<SubagentMeta[]>(initialSubagents);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -99,21 +112,30 @@ export default function ChatSession({
     let cancelled = false;
     async function load(): Promise<void> {
       try {
-        const [agentsResponse, projectsResponse] = await Promise.all([
-          fetch("/api/agents", { cache: "no-store" }),
-          fetch("/api/projects", { cache: "no-store" }),
-        ]);
+        const [agentsResponse, projectsResponse, modelsResponse] =
+          await Promise.all([
+            fetch("/api/agents", { cache: "no-store" }),
+            fetch("/api/projects", { cache: "no-store" }),
+            fetch("/api/models", { cache: "no-store" }),
+          ]);
         if (!agentsResponse.ok) {
           throw new Error(`Request failed (${agentsResponse.status})`);
         }
         if (!projectsResponse.ok) {
           throw new Error(`Request failed (${projectsResponse.status})`);
         }
+        if (!modelsResponse.ok) {
+          throw new Error(`Request failed (${modelsResponse.status})`);
+        }
         const agentData = (await agentsResponse.json()) as {
           agents: AgentInfo[];
         };
         const projectData = (await projectsResponse.json()) as {
           projects: ProjectInfo[];
+        };
+        const modelData = (await modelsResponse.json()) as {
+          models: ModelInfo[];
+          defaultModel?: string | null;
         };
         if (cancelled) return;
         const selectable = primaryAgents(agentData.agents);
@@ -129,6 +151,19 @@ export default function ChatSession({
             ? current
             : (projectData.projects[0]?.name ?? ""),
         );
+        const nextModel = modelData.models.some((option) => option.id === model)
+          ? model
+          : (modelData.defaultModel ?? "");
+        setModels(modelData.models);
+        setModel(nextModel);
+        setReasoningEffort((current) =>
+          reconcileReasoningEffort(
+            modelData.models,
+            nextModel,
+            nextModel === model ? current : "",
+          ),
+        );
+        setModelsLoaded(true);
       } catch (err) {
         if (!cancelled) {
           setLoadError(err instanceof Error ? err.message : "Request failed");
@@ -152,11 +187,26 @@ export default function ChatSession({
     return links;
   }, [subagents]);
 
+  function changeModel(nextModel: string, effort?: string): void {
+    setModel(nextModel);
+    setReasoningEffort((current) =>
+      reconcileReasoningEffort(models, nextModel, effort ?? current),
+    );
+  }
+
   async function send(message: string): Promise<void> {
     const response = await fetch(`/api/sessions/${id}/messages`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message, agent, project }),
+      body: JSON.stringify({
+        message,
+        agent,
+        project,
+        model,
+        ...(reasoningEffort !== ""
+          ? { reasoning_effort: reasoningEffort }
+          : {}),
+      }),
     });
     if (!response.ok) {
       const data = (await response.json().catch(() => ({}))) as {
@@ -188,6 +238,19 @@ export default function ChatSession({
       </SelectContent>
     </Select>
   ) : null;
+
+  const selectedModel = models.find((option) => option.id === model);
+  const missingEffort =
+    (selectedModel?.reasoningEfforts.length ?? 0) > 0 && reasoningEffort === "";
+
+  const modelPicker = (
+    <ModelPicker
+      models={models}
+      value={model}
+      reasoningEffort={reasoningEffort}
+      onChange={changeModel}
+    />
+  );
 
   const projectPicker =
     projects.length > 0 ? (
@@ -227,10 +290,22 @@ export default function ChatSession({
         )}
         <ChatComposer
           onSubmit={send}
-          disabled={isActive(status) || !agent || !project}
+          disabled={
+            isActive(status) ||
+            !agent ||
+            !project ||
+            !model ||
+            !modelsLoaded ||
+            missingEffort
+          }
           placeholder="Message the agent…"
           pickers={projectPicker}
-          trailingPickers={agentPicker}
+          trailingPickers={
+            <>
+              {agentPicker}
+              {modelPicker}
+            </>
+          }
         />
       </div>
     );
@@ -254,10 +329,22 @@ export default function ChatSession({
       <div className="sticky bottom-0 z-10 space-y-2 bg-background pt-2 pb-2">
         <ChatComposer
           onSubmit={send}
-          disabled={isActive(status) || !agent || !project}
+          disabled={
+            isActive(status) ||
+            !agent ||
+            !project ||
+            !model ||
+            !modelsLoaded ||
+            missingEffort
+          }
           placeholder="Message the agent…"
           pickers={projectPicker}
-          trailingPickers={agentPicker}
+          trailingPickers={
+            <>
+              {agentPicker}
+              {modelPicker}
+            </>
+          }
         />
       </div>
     </div>

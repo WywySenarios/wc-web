@@ -76,10 +76,13 @@ readiness probe.
 
 ## Deployment
 
-Deployment is driven from the `wc` meta-repo (`make k3s-deploy`), which builds both
-images, imports them into k3s, creates the `wc-llm` and `wc-db` Secrets, applies
-`k8s/`, and runs the `db-migrate` initContainer.
+Deployment is driven from the `wc` meta-repo.
 `make web-pf` port-forwards the Service.
+
+The composer's model picker is a button that opens a scrollable popover populated from `GET /api/models`, which uses `WC_LLM_PROVIDERS` to query each configured provider's `/models` endpoint.
+Each model row has a hover control for selecting its reasoning efforts; models with no efforts show a none state, and an empty provider list shows a no-models state.
+`GET /api/models` returns each model with `reasoningEfforts` parsed from an optional upstream `reasoning_efforts` list, falling back to the per-model config at `WC_REASONING_EFFORTS_CONFIG` (for standard OpenAI `/models`, which does not advertise efforts).
+Submitting a message validates any supplied `reasoning_effort` against the selected model's live effort list and persists it with the session.
 
 ## Security
 

@@ -18,8 +18,15 @@ export const GET: APIRoute = async ({ url }) => {
 
 export const POST: APIRoute = async ({ request }) => {
   try {
-    const { message, agent, project } = await readMessage(request);
-    const result = await createRun(message, agent, project);
+    const { message, agent, project, model, reasoning_effort } =
+      await readMessage(request);
+    const result = await createRun(
+      message,
+      agent,
+      project,
+      model,
+      reasoning_effort ?? "",
+    );
     return json(result.body, result.status);
   } catch (err) {
     return errorResponse(err);
