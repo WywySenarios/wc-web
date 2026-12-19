@@ -312,8 +312,8 @@ export default function ChatSession({
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6">
-      <div className="flex-1 space-y-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
         <Transcript
           entries={entries}
           status={status}
@@ -326,7 +326,7 @@ export default function ChatSession({
           </Alert>
         )}
       </div>
-      <div className="sticky bottom-0 z-10 space-y-2 bg-background pt-2 pb-2">
+      <div className="space-y-2 bg-background pt-2 pb-2">
         <ChatComposer
           onSubmit={send}
           disabled={

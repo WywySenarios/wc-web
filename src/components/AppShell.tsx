@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "cn";
 
 import AppSidebar from "@/components/AppSidebar";
 import SessionName from "@/components/SessionName";
@@ -20,6 +21,7 @@ export default function AppShell({
   barParentSessionId,
   plans,
   plansError,
+  fill = false,
   children,
 }: {
   defaultOpen: boolean;
@@ -33,6 +35,7 @@ export default function AppShell({
   barParentSessionId?: string;
   plans?: PlanSummary[];
   plansError?: string | null;
+  fill?: boolean;
   children: ReactNode;
 }) {
   const hasBar = barSessionId !== undefined && barStatus !== undefined;
@@ -46,7 +49,12 @@ export default function AppShell({
         initialPlans={plans ?? []}
         initialPlansError={plansError ?? null}
       />
-      <div className="relative flex w-full min-w-0 flex-1 flex-col bg-background">
+      <div
+        className={cn(
+          "relative flex w-full min-w-0 flex-1 flex-col bg-background",
+          fill && "h-svh min-h-0 overflow-hidden",
+        )}
+      >
         <header className="sticky top-0 z-10 flex min-h-22 items-center gap-2 border-b bg-background px-4 py-2">
           <SidebarTrigger />
           {hasBar ? (

@@ -1,19 +1,122 @@
-import { ChevronDown } from "lucide-react";
+import { TerminalIcon } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { Separator } from "@/components/ui/separator";
+  CodeBlock,
+  CodeBlockContent,
+  CodeBlockHeader,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
+import { Message, MessageContent } from "@/components/ui/message";
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace";
 import { isTerminal } from "@/lib/status";
 import type { Entry } from "@/lib/transcript";
 import type { RunStatus } from "@/lib/types";
+
+function ToolTrace({
+  entry,
+  subagent,
+  live,
+}: {
+  entry: Extract<Entry, { kind: "tool" }>;
+  subagent?: { id: string; agent: string };
+  live: boolean;
+}) {
+  const running = entry.exit === undefined && live;
+  const failed =
+    (entry.exit !== undefined && entry.exit !== 0) ||
+    (entry.exit === undefined && !live);
+  const status = running ? "running" : failed ? "error" : undefined;
+  const title = running
+    ? `Running ${entry.name}`
+    : failed
+      ? `Failed to run ${entry.name}`
+      : `Ran ${entry.name}`;
+
+  const line = (
+    <TraceLine status={status}>
+      <TraceIcon>
+        <TerminalIcon />
+      </TraceIcon>
+      <TraceTitle>{title}</TraceTitle>
+      {entry.exit !== undefined && (
+        <Badge variant={entry.exit === 0 ? "secondary" : "destructive"}>
+          exit {entry.exit}
+        </Badge>
+      )}
+    </TraceLine>
+  );
+
+  const hasDetails = Boolean(entry.args || entry.output);
+
+  return (
+    <Message>
+      <MessageContent>
+        {hasDetails ? (
+          <Trace>
+            <TraceCollapsible>
+              <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+              <TraceCollapsibleContent>
+                <div className="space-y-2">
+                  {entry.args && (
+                    <CodeBlock size="sm">
+                      <CodeBlockHeader>
+                        <CodeBlockTitle>Arguments</CodeBlockTitle>
+                      </CodeBlockHeader>
+                      <CodeBlockContent wrap className="max-h-64">
+                        {entry.args}
+                      </CodeBlockContent>
+                    </CodeBlock>
+                  )}
+                  {entry.output && (
+                    <CodeBlock size="sm">
+                      <CodeBlockHeader>
+                        <CodeBlockTitle>Output</CodeBlockTitle>
+                      </CodeBlockHeader>
+                      <CodeBlockContent wrap className="max-h-64">
+                        {entry.output}
+                        {entry.truncated ? "\n[truncated]" : ""}
+                      </CodeBlockContent>
+                    </CodeBlock>
+                  )}
+                </div>
+              </TraceCollapsibleContent>
+            </TraceCollapsible>
+          </Trace>
+        ) : (
+          <Trace>{line}</Trace>
+        )}
+        {subagent && (
+          <a
+            href={`/sessions/${subagent.id}`}
+            className="self-start text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            View subagent conversation ({subagent.agent}) →
+          </a>
+        )}
+      </MessageContent>
+    </Message>
+  );
+}
 
 export default function Transcript({
   entries,
@@ -29,105 +132,97 @@ export default function Transcript({
   const waiting = entries.length === 0 && !isTerminal(status);
 
   return (
-    <section className="space-y-3">
-      {waiting && (
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-4 w-1/2" />
-        </div>
-      )}
+    <section className="flex min-h-0 flex-1 flex-col gap-2">
+      <MessageScrollerProvider autoScroll defaultScrollPosition="last-anchor">
+        <MessageScroller className="flex-1">
+          <MessageScrollerViewport className="scroll-fade-none">
+            <MessageScrollerContent className="pe-3">
+              {waiting && (
+                <MessageScrollerItem className="space-y-2">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
+                </MessageScrollerItem>
+              )}
 
-      {entries.map((entry) => {
-        if (entry.kind === "user") {
-          return (
-            <div key={entry.id} className="flex justify-end">
-              <p className="max-w-[85%] whitespace-pre-wrap rounded-lg bg-muted px-3 py-2">
-                {entry.text}
-              </p>
-            </div>
-          );
-        }
-        if (entry.kind === "message") {
-          return (
-            <p key={entry.id} className="whitespace-pre-wrap">
-              {entry.text}
-              {entry.streaming && (
-                <span className="ml-0.5 animate-pulse">▍</span>
-              )}
-            </p>
-          );
-        }
-        if (entry.kind === "tool") {
-          const subagent = subagents[entry.id];
-          return (
-            <div key={entry.id} className="space-y-1">
-              <Card className="gap-0 py-0">
-                <Collapsible>
-                  <CollapsibleTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        className="group h-auto w-full justify-start gap-2 rounded-none px-4 py-3"
-                      >
-                        <span className="code">{entry.name}</span>
-                        {entry.exit !== undefined && (
-                          <Badge
-                            variant={
-                              entry.exit === 0 ? "secondary" : "destructive"
-                            }
-                          >
-                            exit {entry.exit}
-                          </Badge>
-                        )}
-                        <ChevronDown className="ml-auto size-4 transition-transform group-data-[panel-open]:rotate-180" />
-                      </Button>
-                    }
-                  />
-                  <CollapsibleContent>
-                    <Separator />
-                    <div className="space-y-2 px-4 py-3">
-                      {entry.args && (
-                        <pre className="code overflow-x-auto text-muted-foreground">
-                          {entry.args}
-                        </pre>
-                      )}
-                      {entry.output && (
-                        <pre className="code overflow-x-auto whitespace-pre-wrap text-muted-foreground">
-                          {entry.output}
-                          {entry.truncated ? "\n[truncated]" : ""}
-                        </pre>
-                      )}
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
-              </Card>
-              {subagent && (
-                <a
-                  href={`/sessions/${subagent.id}`}
-                  className="pl-4 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  View subagent conversation ({subagent.agent}) →
-                </a>
-              )}
-            </div>
-          );
-        }
-        if (entry.kind === "error") {
-          return (
-            <Alert key={entry.id} variant="destructive">
-              <AlertDescription>{entry.text}</AlertDescription>
-            </Alert>
-          );
-        }
-        return (
-          <pre
-            key={entry.id}
-            className="code overflow-x-auto text-muted-foreground/60"
-          >
-            {entry.text}
-          </pre>
-        );
-      })}
+              {entries.map((entry) => {
+                if (entry.kind === "user") {
+                  return (
+                    <MessageScrollerItem
+                      key={entry.id}
+                      messageId={entry.id}
+                      scrollAnchor
+                    >
+                      <Message align="end">
+                        <MessageContent>
+                          <Bubble align="end" variant="muted">
+                            <BubbleContent className="whitespace-pre-wrap">
+                              {entry.text}
+                            </BubbleContent>
+                          </Bubble>
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  );
+                }
+                if (entry.kind === "message") {
+                  return (
+                    <MessageScrollerItem key={entry.id} messageId={entry.id}>
+                      <Message>
+                        <MessageContent className="gap-2">
+                          <p className="whitespace-pre-wrap">
+                            {entry.text}
+                            {entry.streaming && (
+                              <span className="ml-0.5 animate-pulse">▍</span>
+                            )}
+                          </p>
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  );
+                }
+                if (entry.kind === "tool") {
+                  return (
+                    <MessageScrollerItem key={entry.id} messageId={entry.id}>
+                      <ToolTrace
+                        entry={entry}
+                        subagent={subagents[entry.id]}
+                        live={!isTerminal(status)}
+                      />
+                    </MessageScrollerItem>
+                  );
+                }
+                if (entry.kind === "error") {
+                  return (
+                    <MessageScrollerItem key={entry.id} messageId={entry.id}>
+                      <Message>
+                        <MessageContent>
+                          <Alert variant="destructive">
+                            <AlertDescription>{entry.text}</AlertDescription>
+                          </Alert>
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  );
+                }
+                return (
+                  <MessageScrollerItem key={entry.id} messageId={entry.id}>
+                    <Message>
+                      <MessageContent>
+                        <CodeBlock size="sm">
+                          <CodeBlockContent className="text-muted-foreground/60">
+                            {entry.text}
+                          </CodeBlockContent>
+                        </CodeBlock>
+                      </MessageContent>
+                    </Message>
+                  </MessageScrollerItem>
+                );
+              })}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <MessageScrollerButton />
+        </MessageScroller>
+      </MessageScrollerProvider>
 
       {streamError && (
         <Alert variant="destructive">

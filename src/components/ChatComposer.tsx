@@ -5,9 +5,13 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { messageTextSchema } from "@/lib/message";
 
 const composerSchema = z.object({ message: messageTextSchema });
@@ -69,8 +73,8 @@ export default function ChatComposer({
           <AlertDescription>{errors.root.message}</AlertDescription>
         </Alert>
       )}
-      <div className="w-full rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
-        <Textarea
+      <InputGroup>
+        <InputGroupTextarea
           {...register("message")}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
@@ -83,23 +87,25 @@ export default function ChatComposer({
           disabled={isSubmitting}
           aria-invalid={Boolean(errors.message)}
           aria-label="Message"
-          className="max-h-80 min-h-11 resize-none overflow-y-auto border-0 bg-transparent focus-visible:ring-0 dark:bg-transparent"
+          className="max-h-80 min-h-11 overflow-y-auto p-3"
         />
-        <div className="flex items-center gap-2 px-2.5 pb-2">
+        <InputGroupAddon align="block-end">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             {pickers}
           </div>
           {trailingPickers}
-          <Button
+          <InputGroupButton
             type="submit"
-            size="icon-lg"
+            variant="default"
+            size="icon-sm"
+            className="rounded-full"
             disabled={!canSend}
             aria-label="Send message"
           >
             {isSubmitting ? <Spinner /> : <Send />}
-          </Button>
-        </div>
-      </div>
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
     </form>
   );
 }

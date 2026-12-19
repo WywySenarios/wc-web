@@ -15,6 +15,7 @@ interface Props {
   barParentSessionId?: string;
   plans?: PlanSummary[];
   plansError?: string | null;
+  fill?: boolean;
 }
 
 const {
@@ -26,6 +27,7 @@ const {
   barParentSessionId,
   plans = [],
   plansError = null,
+  fill = false,
 } = Astro.props;
 
 let servers: MCPStatus[] = [];
@@ -64,6 +66,7 @@ const defaultOpen = sidebarState !== "false";
       barParentSessionId={barParentSessionId}
       plans={plans}
       plansError={plansError}
+      fill={fill}
     >
       <slot />
     </AppShell>
