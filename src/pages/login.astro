@@ -1,0 +1,28 @@
+---
+import LoginForm from "@/components/LoginForm";
+import "@/styles/global.css";
+import { safeNextPath } from "@/lib/auth-gate";
+
+export const prerender = false;
+
+if (Astro.locals.user) {
+  return Astro.redirect("/");
+}
+
+const next = safeNextPath(Astro.url.searchParams.get("next")) ?? "/";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Sign in · wc</title>
+  </head>
+  <body class="min-h-screen bg-background text-foreground antialiased">
+    <main class="flex min-h-screen items-center justify-center px-6">
+      <LoginForm client:load next={next} />
+    </main>
+  </body>
+</html>

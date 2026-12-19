@@ -64,6 +64,24 @@ export default defineConfig({
         access: "secret",
         min: 1,
       }),
+      WC_AUTH_TOKEN: envField.string({
+        context: "server",
+        access: "secret",
+        min: 32,
+        max: 512,
+      }),
+      BETTER_AUTH_SECRET: envField.string({
+        context: "server",
+        access: "secret",
+        min: 32,
+        max: 512,
+      }),
+      BETTER_AUTH_URL: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+        max: 2048,
+      }),
     },
   },
   vite: {

@@ -23,14 +23,20 @@ SSE.
 Requires Node 22.23+, a reachable cluster, and a migrated Postgres database
 (`make db && make db-migrate` from the meta-repo).
 
+Set a shared access token (at least 32 characters), a Better Auth secret (at
+least 32 characters), and the origin the browser uses:
+
 ```sh
+export WC_AUTH_TOKEN="$(openssl rand -base64 48)"
+export BETTER_AUTH_SECRET="$(openssl rand -base64 48)"
+export BETTER_AUTH_URL=http://localhost:4321
 npm install
 DATABASE_HOST=127.0.0.1 DATABASE_PORT=5432 DATABASE_NAME=wc \
   DATABASE_APP_USERNAME=wc_app DATABASE_APP_PASSWORD=change-me \
   KUBECONFIG=~/.kube/configs/wc npm run dev
 ```
 
-Open http://localhost:4321.
+Open http://localhost:4321 and sign in at `/login` with `$WC_AUTH_TOKEN`.
 
 ## Hot reload in k3s
 
@@ -66,6 +72,8 @@ bind-mount inotify limitations.
 docker build -t wc-web:dev .
 docker run --rm --network host \
   -e HOST=127.0.0.1 -e PORT=4321 \
+  -e WC_AUTH_TOKEN -e BETTER_AUTH_SECRET \
+  -e BETTER_AUTH_URL=http://127.0.0.1:4321 \
   -e DATABASE_HOST=127.0.0.1 -e DATABASE_PORT=5432 \
   -e DATABASE_NAME=wc -e DATABASE_APP_USERNAME=wc_app \
   -e DATABASE_APP_PASSWORD=change-me wc-web:dev
@@ -86,6 +94,13 @@ Submitting a message validates any supplied `reasoning_effort` against the selec
 
 ## Security
 
-There is no authentication. The Service is ClusterIP-only and reached through
-`kubectl port-forward`; do not expose it with a NodePort or Ingress. The
-ServiceAccount can create Jobs in `wc` but cannot read Secrets.
+All pages and `/api/*` routes require authentication.
+`/login`, `/api/auth/*`, `/api/health`, and `/api/ready` are public.
+
+- Browsers exchange the shared static token at `/api/auth/static-token/sign-in`
+  for a stateless Better Auth session cookie. No database tables are involved.
+- Scripts send the same token as `Authorization: Bearer <token>`.
+- `WC_AUTH_TOKEN` is the shared login token.
+- `BETTER_AUTH_SECRET` signs and encrypts session cookies. Rotating `BETTER_AUTH_SECRET` invalidates all sessions.
+- `BETTER_AUTH_URL` must match the origin users reach the UI on (`make web-pf`
+  uses `http://127.0.0.1:4321` locally).

@@ -1,4 +1,4 @@
-import { House, LayoutDashboard, Plus, Server } from "lucide-react";
+import { House, LayoutDashboard, LogOut, Plus, Server } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { MCPStatusBadge } from "@/components/MCPStatusBadge";
@@ -6,6 +6,7 @@ import PlansPanel from "@/components/PlansPanel";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -35,6 +36,25 @@ export default function AppSidebar({
 }) {
   const [servers, setServers] = useState<MCPStatus[]>(initialServers);
   const [loadError, setLoadError] = useState<string | null>(initialError);
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleSignOut(): Promise<void> {
+    setSigningOut(true);
+    try {
+      const response = await fetch("/api/auth/sign-out", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      if (response.ok) {
+        window.location.assign("/login");
+        return;
+      }
+    } catch (err) {
+      console.warn("sign out:", err);
+    }
+    setSigningOut(false);
+  }
 
   useEffect(() => {
     const timer = setInterval(async () => {
@@ -162,6 +182,22 @@ export default function AppSidebar({
           />
         )}
       </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              render={<button type="button" />}
+              onClick={() => void handleSignOut()}
+              disabled={signingOut}
+              tooltip="Sign out"
+            >
+              <LogOut />
+              <span>Sign out</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
 
       <SidebarRail />
     </Sidebar>
