@@ -193,6 +193,40 @@ describe.skipIf(!enabled)("store", () => {
     }
   });
 
+  it("reads usage events", async () => {
+    const usage = `ex-usage-${Date.now()}`;
+    try {
+      await query(
+        `INSERT INTO sessions (id, status, project)
+         VALUES ($1, 'pending', 'fuse-test-project')`,
+        [usage],
+      );
+      const event = await query<{ id: string }>(
+        `INSERT INTO events (session_id, seq, type)
+         VALUES ($1, 0, 'usage') RETURNING id`,
+        [usage],
+      );
+      await query(
+        `INSERT INTO event_usage
+           (event_id, event_type, model, prompt_tokens, completion_tokens, cached_tokens)
+         VALUES ($1, 'usage', 'ex-model', 12, 5, 2)`,
+        [event.rows[0].id],
+      );
+      const events = await readEvents(usage);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        type: "usage",
+        model: "ex-model",
+        prompt_tokens: 12,
+        completion_tokens: 5,
+        cached_tokens: 2,
+        seq: 0,
+      });
+    } finally {
+      await query(`DELETE FROM sessions WHERE id = $1`, [usage]);
+    }
+  });
+
   it("rejects a message while a turn is active", async () => {
     const busy = `ex-busy-${Date.now()}`;
     try {

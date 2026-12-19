@@ -36,6 +36,14 @@ export type HarnessEvent =
     }
   | { type: "error"; message: string }
   | { type: "turn_end"; reason: InactivityReason }
+  | {
+      type: "usage";
+      model?: string;
+      prompt_tokens: number;
+      completion_tokens: number;
+      cached_tokens?: number;
+      reasoning_tokens?: number;
+    }
   | { type: "raw"; text: string };
 
 /** Parse one pod-log line into an event. Non-JSON lines become raw events. */

@@ -35,13 +35,25 @@ export interface UserEntry {
   text: string;
 }
 
+export interface UsageEntry {
+  kind: "usage";
+  id: string;
+  model?: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalPromptTokens: number;
+  totalCompletionTokens: number;
+}
+
 export type Entry =
-  MessageEntry | ToolEntry | RawEntry | ErrorEntry | UserEntry;
+  MessageEntry | ToolEntry | RawEntry | ErrorEntry | UserEntry | UsageEntry;
 
 /** Fold the event stream into renderable blocks. */
 export function buildEntries(events: HarnessEvent[]): Entry[] {
   const entries: Entry[] = [];
   let current: MessageEntry | null = null;
+  let totalPromptTokens = 0;
+  let totalCompletionTokens = 0;
 
   for (const event of events) {
     switch (event.type) {
@@ -124,6 +136,20 @@ export function buildEntries(events: HarnessEvent[]): Entry[] {
           text: event.message,
         });
         current = null;
+        break;
+      }
+      case "usage": {
+        totalPromptTokens += event.prompt_tokens;
+        totalCompletionTokens += event.completion_tokens;
+        entries.push({
+          kind: "usage",
+          id: `c${entries.length}`,
+          ...(event.model ? { model: event.model } : {}),
+          promptTokens: event.prompt_tokens,
+          completionTokens: event.completion_tokens,
+          totalPromptTokens,
+          totalCompletionTokens,
+        });
         break;
       }
       case "raw": {

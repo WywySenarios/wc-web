@@ -32,6 +32,10 @@ import { isTerminal } from "@/lib/status";
 import type { Entry } from "@/lib/transcript";
 import type { RunStatus } from "@/lib/types";
 
+function formatCount(value: number): string {
+  return value.toLocaleString("en-US");
+}
+
 function ToolTrace({
   entry,
   subagent,
@@ -199,6 +203,24 @@ export default function Transcript({
                           <Alert variant="destructive">
                             <AlertDescription>{entry.text}</AlertDescription>
                           </Alert>
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  );
+                }
+                if (entry.kind === "usage") {
+                  const totalTokens =
+                    entry.totalPromptTokens + entry.totalCompletionTokens;
+                  return (
+                    <MessageScrollerItem key={entry.id} messageId={entry.id}>
+                      <Message>
+                        <MessageContent>
+                          <p className="text-xs text-muted-foreground">
+                            {entry.model ? `${entry.model} · ` : ""}
+                            {formatCount(entry.promptTokens)} context ·{" "}
+                            {formatCount(entry.completionTokens)} output ·{" "}
+                            {formatCount(totalTokens)} total
+                          </p>
                         </MessageContent>
                       </Message>
                     </MessageScrollerItem>

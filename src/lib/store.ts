@@ -36,7 +36,8 @@ type FeedEventType =
   | "tool_call"
   | "tool_result"
   | "error"
-  | "turn_end";
+  | "turn_end"
+  | "usage";
 
 interface EventRow {
   seq: number;
@@ -53,6 +54,11 @@ interface EventRow {
   truncated: boolean | null;
   message: string | null;
   turn_end_reason: InactivityReason | null;
+  usage_model: string | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  cached_tokens: number | null;
+  reasoning_tokens: number | null;
 }
 
 const MAX_RUNS = 1000;
@@ -324,6 +330,15 @@ function toEvent(row: EventRow): HarnessEvent {
         type: "turn_end",
         reason: row.turn_end_reason as InactivityReason,
       };
+    case "usage":
+      return {
+        type: "usage",
+        model: row.usage_model ?? undefined,
+        prompt_tokens: row.prompt_tokens ?? 0,
+        completion_tokens: row.completion_tokens ?? 0,
+        cached_tokens: row.cached_tokens ?? undefined,
+        reasoning_tokens: row.reasoning_tokens ?? undefined,
+      };
   }
 }
 
@@ -334,7 +349,8 @@ export async function readEvents(
   const result = await query<EventRow>(
     `SELECT seq, type, text, tool_call_id, tool_name, tool_arguments,
             result_call_id, result_name, exit_code, duration_ms, output,
-            truncated, message, turn_end_reason
+            truncated, message, turn_end_reason, usage_model, prompt_tokens,
+            completion_tokens, cached_tokens, reasoning_tokens
        FROM event_feed
       WHERE session_id = $1 AND seq > $2
       ORDER BY seq ASC`,

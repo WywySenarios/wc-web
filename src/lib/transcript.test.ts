@@ -67,4 +67,63 @@ describe("buildEntries", () => {
       buildEntries([{ type: "user_message", text: "ex-question" }]),
     ).toEqual([{ kind: "user", id: "u0", text: "ex-question" }]);
   });
+
+  it("folds usage events with running totals", () => {
+    const events: HarnessEvent[] = [
+      { type: "assistant_delta", text: "ex-answer" },
+      { type: "assistant_message", text: "ex-answer" },
+      {
+        type: "usage",
+        model: "ex-model",
+        prompt_tokens: 12,
+        completion_tokens: 5,
+      },
+      {
+        type: "usage",
+        model: "ex-model",
+        prompt_tokens: 20,
+        completion_tokens: 7,
+      },
+    ];
+    expect(buildEntries(events)).toEqual([
+      { kind: "message", id: "m0", text: "ex-answer", streaming: false },
+      {
+        kind: "usage",
+        id: "c1",
+        model: "ex-model",
+        promptTokens: 12,
+        completionTokens: 5,
+        totalPromptTokens: 12,
+        totalCompletionTokens: 5,
+      },
+      {
+        kind: "usage",
+        id: "c2",
+        model: "ex-model",
+        promptTokens: 20,
+        completionTokens: 7,
+        totalPromptTokens: 32,
+        totalCompletionTokens: 12,
+      },
+    ]);
+  });
+
+  it("keeps the streamed message open across a usage event", () => {
+    const events: HarnessEvent[] = [
+      { type: "assistant_delta", text: "ex-he" },
+      { type: "usage", prompt_tokens: 3, completion_tokens: 1 },
+      { type: "assistant_message", text: "ex-hello" },
+    ];
+    expect(buildEntries(events)).toEqual([
+      { kind: "message", id: "m0", text: "ex-hello", streaming: false },
+      {
+        kind: "usage",
+        id: "c1",
+        promptTokens: 3,
+        completionTokens: 1,
+        totalPromptTokens: 3,
+        totalCompletionTokens: 1,
+      },
+    ]);
+  });
 });
