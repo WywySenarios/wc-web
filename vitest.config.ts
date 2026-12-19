@@ -22,6 +22,6 @@ if (!dbTest) {
 export default getViteConfig({
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 });

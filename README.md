@@ -17,6 +17,8 @@ SSE.
   `events` row. `wc-web` is read-only.
 - The session page shows **Starting** while the harness pod has not inserted its
   row yet.
+- Assistant messages render as Markdown (raw HTML is dropped).
+- Assistant messages with fenced code blocks use the Shiki highlighter.
 
 ## Local development
 

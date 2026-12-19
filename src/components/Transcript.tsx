@@ -1,5 +1,6 @@
 import { TerminalIcon } from "lucide-react";
 
+import Markdown from "@/components/Markdown";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -173,12 +174,10 @@ export default function Transcript({
                     <MessageScrollerItem key={entry.id} messageId={entry.id}>
                       <Message>
                         <MessageContent className="gap-2">
-                          <p className="whitespace-pre-wrap">
-                            {entry.text}
-                            {entry.streaming && (
-                              <span className="ml-0.5 animate-pulse">▍</span>
-                            )}
-                          </p>
+                          <Markdown>{entry.text}</Markdown>
+                          {entry.streaming && (
+                            <span className="animate-pulse">▍</span>
+                          )}
                         </MessageContent>
                       </Message>
                     </MessageScrollerItem>

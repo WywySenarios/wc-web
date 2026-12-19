@@ -1,10 +1,9 @@
 import { XIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { ZodError } from "zod";
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 
+import Markdown from "@/components/Markdown";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -260,11 +259,7 @@ export default function PlanEditor({
                             {previewParts.frontmatter}
                           </pre>
                         )}
-                        <div className="plan-preview">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
-                            {previewParts.body}
-                          </ReactMarkdown>
-                        </div>
+                        <Markdown>{previewParts.body}</Markdown>
                       </>
                     ) : null}
                   </div>

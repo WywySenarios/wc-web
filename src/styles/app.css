@@ -18,56 +18,62 @@ html {
     @apply font-mono text-xs;
   }
 
-  .plan-preview {
+  .markdown {
     @apply text-sm leading-relaxed;
   }
-  .plan-preview h1 {
+  .markdown > :first-child {
+    @apply mt-0;
+  }
+  .markdown > :last-child {
+    @apply mb-0;
+  }
+  .markdown h1 {
     @apply mb-4 text-xl font-semibold;
   }
-  .plan-preview h2 {
+  .markdown h2 {
     @apply mt-6 mb-2 border-b border-border pb-1 text-base font-semibold;
   }
-  .plan-preview h3 {
+  .markdown h3 {
     @apply mt-5 mb-2 text-sm font-semibold;
   }
-  .plan-preview p {
+  .markdown p {
     @apply my-2;
   }
-  .plan-preview ul {
+  .markdown ul {
     @apply my-2 list-disc pl-5;
   }
-  .plan-preview ol {
+  .markdown ol {
     @apply my-2 list-decimal pl-5;
   }
-  .plan-preview li {
+  .markdown li {
     @apply my-1;
   }
-  .plan-preview code {
+  .markdown li:has(> input[type="checkbox"]) {
+    @apply list-none;
+  }
+  .markdown input[type="checkbox"] {
+    @apply me-1.5 align-middle;
+  }
+  .markdown :not(pre) > code {
     @apply rounded bg-muted px-1 py-0.5 font-mono text-xs;
   }
-  .plan-preview pre {
-    @apply my-3 overflow-x-auto rounded-md bg-muted p-3;
-  }
-  .plan-preview pre code {
-    @apply bg-transparent p-0;
-  }
-  .plan-preview table {
+  .markdown table {
     @apply my-3 w-full border-collapse text-xs;
   }
-  .plan-preview th,
-  .plan-preview td {
+  .markdown th,
+  .markdown td {
     @apply border border-border px-2 py-1 text-left align-top;
   }
-  .plan-preview th {
+  .markdown th {
     @apply bg-muted font-medium;
   }
-  .plan-preview blockquote {
+  .markdown blockquote {
     @apply my-3 border-l-2 border-border pl-3 text-muted-foreground;
   }
-  .plan-preview hr {
+  .markdown hr {
     @apply my-4 border-border;
   }
-  .plan-preview a {
+  .markdown a {
     @apply underline underline-offset-4;
   }
 }
