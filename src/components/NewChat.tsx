@@ -1,15 +1,7 @@
 import { useEffect, useState } from "react";
 
 import ChatComposer from "@/components/ChatComposer";
-import ModelPicker from "@/components/ModelPicker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { primaryAgents } from "@/lib/agent-filter";
 import type { AgentInfo } from "@/lib/agents";
@@ -146,62 +138,9 @@ export default function NewChat() {
     );
   }
 
-  const agentPicker = (
-    <Select
-      items={agents.map((option) => ({
-        value: option.name,
-        label: option.name,
-      }))}
-      value={agent}
-      onValueChange={(value) => setAgent(value ?? "")}
-    >
-      <SelectTrigger className="border-0 bg-transparent hover:bg-muted/50 dark:bg-transparent dark:hover:bg-muted/50">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {agents.map((option) => (
-          <SelectItem key={option.name} value={option.name}>
-            {option.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-
-  const projectPicker = (
-    <Select
-      items={projects.map((option) => ({
-        value: option.name,
-        label: option.name,
-      }))}
-      value={project}
-      onValueChange={(value) => setProject(value ?? "")}
-    >
-      <SelectTrigger className="min-w-48 border-0 bg-transparent hover:bg-muted/50 dark:bg-transparent dark:hover:bg-muted/50">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {projects.map((option) => (
-          <SelectItem key={option.name} value={option.name}>
-            {option.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-
   const selectedModel = models.find((option) => option.id === model);
   const missingEffort =
     (selectedModel?.reasoningEfforts.length ?? 0) > 0 && reasoningEffort === "";
-
-  const modelPicker = (
-    <ModelPicker
-      models={models}
-      value={model}
-      reasoningEffort={reasoningEffort}
-      onChange={changeModel}
-    />
-  );
 
   return (
     <div className="flex flex-1 flex-col justify-center">
@@ -210,13 +149,16 @@ export default function NewChat() {
         autoFocus
         disabled={!agent || !project || !model || missingEffort}
         placeholder="What should the agent do?"
-        pickers={projectPicker}
-        trailingPickers={
-          <>
-            {agentPicker}
-            {modelPicker}
-          </>
-        }
+        agents={agents}
+        agent={agent}
+        onAgentChange={setAgent}
+        projects={projects}
+        project={project}
+        onProjectChange={setProject}
+        models={models}
+        model={model}
+        reasoningEffort={reasoningEffort}
+        onModelChange={changeModel}
       />
     </div>
   );

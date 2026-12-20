@@ -1,16 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 
 import ChatComposer from "@/components/ChatComposer";
-import ModelPicker from "@/components/ModelPicker";
 import Transcript from "@/components/Transcript";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { primaryAgents } from "@/lib/agent-filter";
 import type { AgentInfo } from "@/lib/agents";
 import { reconcileReasoningEffort } from "@/lib/model-selection";
@@ -217,63 +209,9 @@ export default function ChatSession({
     setStatus("pending");
   }
 
-  const agentPicker = agents.some((option) => option.name === agent) ? (
-    <Select
-      items={agents.map((option) => ({
-        value: option.name,
-        label: option.name,
-      }))}
-      value={agent}
-      onValueChange={(value) => setAgent(value ?? "")}
-    >
-      <SelectTrigger className="border-0 bg-transparent hover:bg-muted/50 dark:bg-transparent dark:hover:bg-muted/50">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {agents.map((option) => (
-          <SelectItem key={option.name} value={option.name}>
-            {option.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  ) : null;
-
   const selectedModel = models.find((option) => option.id === model);
   const missingEffort =
     (selectedModel?.reasoningEfforts.length ?? 0) > 0 && reasoningEffort === "";
-
-  const modelPicker = (
-    <ModelPicker
-      models={models}
-      value={model}
-      reasoningEffort={reasoningEffort}
-      onChange={changeModel}
-    />
-  );
-
-  const projectPicker =
-    projects.length > 0 ? (
-      <Select
-        items={projects.map((option) => ({
-          value: option.name,
-          label: option.name,
-        }))}
-        value={project}
-        onValueChange={(value) => setProject(value ?? "")}
-      >
-        <SelectTrigger className="min-w-48 border-0 bg-transparent hover:bg-muted/50 dark:bg-transparent dark:hover:bg-muted/50">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {projects.map((option) => (
-            <SelectItem key={option.name} value={option.name}>
-              {option.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    ) : null;
 
   if (entries.length === 0) {
     return (
@@ -299,13 +237,16 @@ export default function ChatSession({
             missingEffort
           }
           placeholder="Message the agent…"
-          pickers={projectPicker}
-          trailingPickers={
-            <>
-              {agentPicker}
-              {modelPicker}
-            </>
-          }
+          agents={agents}
+          agent={agent}
+          onAgentChange={setAgent}
+          projects={projects}
+          project={project}
+          onProjectChange={setProject}
+          models={models}
+          model={model}
+          reasoningEffort={reasoningEffort}
+          onModelChange={changeModel}
         />
       </div>
     );
@@ -338,13 +279,16 @@ export default function ChatSession({
             missingEffort
           }
           placeholder="Message the agent…"
-          pickers={projectPicker}
-          trailingPickers={
-            <>
-              {agentPicker}
-              {modelPicker}
-            </>
-          }
+          agents={agents}
+          agent={agent}
+          onAgentChange={setAgent}
+          projects={projects}
+          project={project}
+          onProjectChange={setProject}
+          models={models}
+          model={model}
+          reasoningEffort={reasoningEffort}
+          onModelChange={changeModel}
         />
       </div>
     </div>
