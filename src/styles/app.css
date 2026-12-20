@@ -3,10 +3,6 @@
  * the markup. Buttons use the ShadCN variants as-is; do not override them here.
  */
 
-html {
-  color-scheme: light;
-}
-
 @layer base {
   p {
     @apply text-sm leading-relaxed;

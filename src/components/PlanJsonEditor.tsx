@@ -3,6 +3,8 @@ import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { useCallback } from "react";
 
+import { useTheme } from "@/hooks/use-theme";
+
 const extensions = [
   json(),
   EditorView.lineWrapping,
@@ -27,6 +29,7 @@ export default function PlanJsonEditor({
   onChange: (value: string) => void;
   readOnly?: boolean;
 }) {
+  const { resolvedTheme } = useTheme();
   const handleChange = useCallback(
     (next: string) => onChange(next),
     [onChange],
@@ -35,6 +38,7 @@ export default function PlanJsonEditor({
   return (
     <CodeMirror
       value={value}
+      theme={resolvedTheme}
       height="100%"
       style={{ height: "100%" }}
       extensions={extensions}

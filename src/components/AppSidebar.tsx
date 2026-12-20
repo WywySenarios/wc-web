@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { MCPStatusBadge } from "@/components/MCPStatusBadge";
 import PlansPanel from "@/components/PlansPanel";
+import ThemeToggle from "@/components/ThemeToggle";
 import {
   Sidebar,
   SidebarContent,
@@ -185,6 +186,7 @@ export default function AppSidebar({
 
       <SidebarFooter>
         <SidebarMenu>
+          <ThemeToggle />
           <SidebarMenuItem>
             <SidebarMenuButton
               render={<button type="button" />}

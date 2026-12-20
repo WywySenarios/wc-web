@@ -1,5 +1,6 @@
 ---
 import AppShell from "@/components/AppShell";
+import ThemeScript from "@/components/ThemeScript.astro";
 import { messageOf } from "@/lib/errors";
 import { listMCPStatuses, type MCPStatus } from "@/lib/mcp";
 import type { PlanSummary } from "@/lib/plan-schema";
@@ -51,6 +52,7 @@ const defaultOpen = sidebarState !== "false";
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>{title}</title>
+    <ThemeScript />
   </head>
   <body class="min-h-screen bg-background text-foreground antialiased">
     <AppShell

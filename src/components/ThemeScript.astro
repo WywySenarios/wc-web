@@ -1,0 +1,20 @@
+<script is:inline>
+  (function () {
+    var theme = "system";
+    try {
+      theme = localStorage.getItem("wc-theme") || "system";
+    } catch (_error) {
+      // Storage unavailable: fall through to the system preference.
+    }
+    if (theme !== "light" && theme !== "dark") {
+      try {
+        theme = window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light";
+      } catch (_error) {
+        theme = "light";
+      }
+    }
+    document.documentElement.classList.toggle("dark", theme === "dark");
+  })();
+</script>
