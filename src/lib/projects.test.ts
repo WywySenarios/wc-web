@@ -1,9 +1,9 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { hasProject, listProjects } from "@/lib/projects";
+import { getAvailableProjects, hasProject, loadProjects } from "@/lib/projects";
 
 const dirs: string[] = [];
 
@@ -20,12 +20,12 @@ afterEach(async () => {
   );
 });
 
-describe("listProjects", () => {
+describe("loadProjects", () => {
   it("reads names and descriptions without roots", async () => {
     const dir = await roster(
       "projects:\n  - name: wc\n    description: Platform.\n    root: /home/eric/src/wc\n",
     );
-    await expect(listProjects(dir)).resolves.toEqual([
+    await expect(loadProjects(dir)).resolves.toEqual([
       { name: "wc", description: "Platform." },
     ]);
   });
@@ -34,18 +34,39 @@ describe("listProjects", () => {
     const dir = await roster(
       "projects:\n  - name: wc\n    root: /home/eric/src/wc\n",
     );
-    await expect(listProjects(dir)).resolves.toEqual([{ name: "wc" }]);
+    await expect(loadProjects(dir)).resolves.toEqual([{ name: "wc" }]);
   });
 
   it("throws on malformed yaml", async () => {
     const dir = await roster("projects: [");
-    await expect(listProjects(dir)).rejects.toThrow();
+    await expect(loadProjects(dir)).rejects.toThrow();
   });
 
   it("throws when the roster is missing", async () => {
     const dir = await mkdtemp(join(tmpdir(), "wc-projects-"));
     dirs.push(dir);
-    await expect(listProjects(dir)).rejects.toThrow();
+    await expect(loadProjects(dir)).rejects.toThrow();
+  });
+});
+
+describe("getAvailableProjects", () => {
+  it("caches the project roster across reads", async () => {
+    const dir = process.env.WC_PROJECTS_DIR;
+    if (!dir) throw new Error("WC_PROJECTS_DIR is not set");
+    await mkdir(dir, { recursive: true });
+    const path = join(dir, "projects.yaml");
+    await writeFile(path, "projects:\n  - name: wc\n    root: /x\n", "utf8");
+
+    try {
+      const first = await getAvailableProjects();
+      const second = await getAvailableProjects();
+
+      expect(first.value).toEqual([{ name: "wc" }]);
+      expect(second.value).toBe(first.value);
+      expect(second.stale).toBe(false);
+    } finally {
+      await rm(path, { force: true });
+    }
   });
 });
 

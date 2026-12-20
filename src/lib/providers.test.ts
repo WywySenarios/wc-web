@@ -1,11 +1,12 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  getAvailableModels,
   hasModel,
-  listModels,
+  loadModels,
   resolveDefaultModel,
   supportsReasoningEffort,
 } from "@/lib/providers";
@@ -68,7 +69,7 @@ afterEach(async () => {
   );
 });
 
-describe("listModels", () => {
+describe("loadModels", () => {
   it("merges provider models without grouping them by endpoint", async () => {
     const path = await config(twoProviders);
     const seen: Array<{ url: string; auth: string | null }> = [];
@@ -90,7 +91,7 @@ describe("listModels", () => {
       return new Response(JSON.stringify({ data: [{ id }] }), { status: 200 });
     }) as typeof fetch;
 
-    await expect(listModels(path, fetcher)).resolves.toEqual([
+    await expect(loadModels(path, fetcher)).resolves.toEqual([
       {
         id: "openai/model-a",
         name: "model-a",
@@ -123,7 +124,7 @@ describe("listModels", () => {
         status: 200,
       });
 
-    const models = await listModels(path, fetcher as typeof fetch);
+    const models = await loadModels(path, fetcher as typeof fetch);
 
     expect(models).toEqual([
       {
@@ -154,7 +155,7 @@ describe("listModels", () => {
         { status: 200 },
       );
 
-    const models = await listModels(path, fetcher as typeof fetch);
+    const models = await loadModels(path, fetcher as typeof fetch);
 
     expect(models).toEqual([
       {
@@ -172,7 +173,7 @@ describe("listModels", () => {
     base_url: https://api.example.com/v1
     api_key: ex-secret-key
 `);
-    const models = await listModels(
+    const models = await loadModels(
       path,
       jsonFetcher({
         "https://api.example.com/v1/models": { data: [{ id: "m" }] },
@@ -191,10 +192,10 @@ describe("listModels", () => {
 `);
     const fetcher = async () => new Response("denied", { status: 401 });
 
-    await expect(listModels(path, fetcher as typeof fetch)).rejects.toThrow(
+    await expect(loadModels(path, fetcher as typeof fetch)).rejects.toThrow(
       "provider openai model list failed (HTTP 401)",
     );
-    await expect(listModels(path, fetcher as typeof fetch)).rejects.not.toThrow(
+    await expect(loadModels(path, fetcher as typeof fetch)).rejects.not.toThrow(
       "ex-secret-key",
     );
   });
@@ -213,7 +214,7 @@ describe("listModels", () => {
     ];
     for (const response of cases) {
       const fetcher = async () => response;
-      await expect(listModels(path, fetcher as typeof fetch)).rejects.toThrow(
+      await expect(loadModels(path, fetcher as typeof fetch)).rejects.toThrow(
         "provider openai model list failed",
       );
     }
@@ -240,7 +241,7 @@ describe("reasoning efforts", () => {
       },
     });
 
-    await expect(listModels(path, fetcher, null)).resolves.toEqual([
+    await expect(loadModels(path, fetcher, null)).resolves.toEqual([
       {
         id: "openai/model-a",
         name: "model-a",
@@ -272,7 +273,7 @@ describe("reasoning efforts", () => {
       },
     });
 
-    await expect(listModels(path, fetcher, efforts)).resolves.toEqual([
+    await expect(loadModels(path, fetcher, efforts)).resolves.toEqual([
       {
         id: "openai/model-a",
         name: "model-a",
@@ -306,7 +307,7 @@ describe("reasoning efforts", () => {
       },
     });
 
-    const models = await listModels(path, fetcher, efforts);
+    const models = await loadModels(path, fetcher, efforts);
     expect(models[0]?.reasoningEfforts).toEqual([]);
   });
 
@@ -329,7 +330,7 @@ describe("reasoning efforts", () => {
     ];
     for (const payload of cases) {
       await expect(
-        listModels(
+        loadModels(
           path,
           jsonFetcher({ "https://api.example.com/v1/models": payload }),
           null,
@@ -351,7 +352,7 @@ describe("reasoning efforts", () => {
     ];
     for (const text of cases) {
       const efforts = await effortConfig(text);
-      await expect(listModels(path, jsonFetcher({}), efforts)).rejects.toThrow(
+      await expect(loadModels(path, jsonFetcher({}), efforts)).rejects.toThrow(
         "invalid providers config",
       );
     }
@@ -360,12 +361,12 @@ describe("reasoning efforts", () => {
   it("rejects a missing or oversized reasoning effort config file", async () => {
     const path = await config(providers);
     await expect(
-      listModels(path, jsonFetcher({}), await missingPath()),
+      loadModels(path, jsonFetcher({}), await missingPath()),
     ).rejects.toThrow("invalid providers config");
     const huge = await effortConfig(
       `models:\n  openai/model-a: [none]\n${"#".repeat(256 * 1024)}`,
     );
-    await expect(listModels(path, jsonFetcher({}), huge)).rejects.toThrow(
+    await expect(loadModels(path, jsonFetcher({}), huge)).rejects.toThrow(
       "invalid providers config",
     );
   });
@@ -383,7 +384,7 @@ describe("loadProviders validation", () => {
     ];
     for (const text of cases) {
       const path = await config(text);
-      await expect(listModels(path, jsonFetcher({}))).rejects.toThrow(
+      await expect(loadModels(path, jsonFetcher({}))).rejects.toThrow(
         "invalid providers config",
       );
     }
@@ -391,8 +392,46 @@ describe("loadProviders validation", () => {
 
   it("throws when the providers file is missing", async () => {
     await expect(
-      listModels(await missingPath(), jsonFetcher({})),
+      loadModels(await missingPath(), jsonFetcher({})),
     ).rejects.toThrow();
+  });
+});
+
+describe("getAvailableModels", () => {
+  it("caches the model listing across reads", async () => {
+    const path = process.env.WC_LLM_PROVIDERS;
+    if (!path) throw new Error("WC_LLM_PROVIDERS is not set");
+    await writeFile(
+      path,
+      "providers:\n  - name: openai\n    base_url: https://api.example.com/v1\n    api_key: ex-key\n",
+      "utf8",
+    );
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", (async (input: string | URL | Request) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+      calls.push(url);
+      return new Response(JSON.stringify({ data: [{ id: "model-a" }] }), {
+        status: 200,
+      });
+    }) as typeof fetch);
+
+    try {
+      const first = await getAvailableModels();
+      const second = await getAvailableModels();
+
+      expect(first.value.map((model) => model.id)).toEqual(["openai/model-a"]);
+      expect(second.value).toBe(first.value);
+      expect(second.stale).toBe(false);
+      expect(calls).toEqual(["https://api.example.com/v1/models"]);
+    } finally {
+      vi.unstubAllGlobals();
+      await rm(path, { force: true });
+    }
   });
 });
 

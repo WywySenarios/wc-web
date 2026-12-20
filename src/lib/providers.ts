@@ -7,6 +7,7 @@ import {
 } from "astro:env/server";
 import { parse } from "yaml";
 
+import { type CacheRead, TtlCache } from "@/lib/cache";
 import { MAX_MODEL_LENGTH } from "@/lib/message";
 
 export interface ProviderConfig {
@@ -293,9 +294,9 @@ async function fetchProviderModels(
 }
 
 /**
- * Fetch the live model list from every configured provider.
+ * Fetch the live model list from every configured provider without caching.
  */
-export async function listModels(
+export async function loadModels(
   path = WC_LLM_PROVIDERS,
   fetchImpl: typeof fetch = fetch,
   reasoningEffortsPath: string | null | undefined = WC_REASONING_EFFORTS_CONFIG,
@@ -310,6 +311,28 @@ export async function listModels(
     ),
   );
   return lists.flat();
+}
+
+const modelsCache = new TtlCache<ModelInfo[]>(() => loadModels(), {
+  label: "models",
+});
+
+/**
+ * Return the cached model list; stale entries are served immediately and the
+ * caller decides when to revalidate.
+ */
+export function getAvailableModels(): Promise<CacheRead<ModelInfo[]>> {
+  return modelsCache.read();
+}
+
+/** Recompute the cached model list in the background (single-flight). */
+export function refreshModels(): Promise<void> {
+  return modelsCache.revalidate();
+}
+
+/** Cached model list for validation callers that do not distinguish stale. */
+export async function listModels(): Promise<ModelInfo[]> {
+  return (await getAvailableModels()).value;
 }
 
 export function hasModel(models: ModelInfo[], id: string): boolean {
