@@ -1,4 +1,5 @@
 ---
+import Favicon from "@/components/Favicon.astro";
 import LoginForm from "@/components/LoginForm";
 import ThemeScript from "@/components/ThemeScript.astro";
 import "@/styles/global.css";
@@ -20,6 +21,7 @@ const next = safeNextPath(Astro.url.searchParams.get("next")) ?? "/";
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Sign in · wc</title>
+    <Favicon />
     <ThemeScript />
   </head>
   <body class="min-h-screen bg-background text-foreground antialiased">
