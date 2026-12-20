@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { TerminalIcon } from "lucide-react";
 
-import Markdown from "@/components/Markdown";
+import StreamingMarkdown from "@/components/StreamingMarkdown";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -228,7 +228,9 @@ export default function Transcript({
                     <MessageScrollerItem key={entry.id} messageId={entry.id}>
                       <Message>
                         <MessageContent className="gap-2">
-                          <Markdown>{entry.text}</Markdown>
+                          <StreamingMarkdown streaming={entry.streaming}>
+                            {entry.text}
+                          </StreamingMarkdown>
                           {entry.streaming && (
                             <span className="animate-pulse">▍</span>
                           )}

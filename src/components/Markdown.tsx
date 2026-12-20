@@ -38,14 +38,16 @@ function languageOf(className: string | undefined): string | null {
 function MarkdownCodeBlock({
   code,
   language,
+  className,
+  ...props
 }: {
   code: string;
   language: string | null;
-}) {
+} & Omit<React.ComponentProps<"div">, "children">) {
   const lines = useHighlightedCode(code, language ?? "");
 
   return (
-    <CodeBlock className="my-3">
+    <CodeBlock className={cn("my-3", className)} {...props}>
       <CodeBlockHeader>
         <CodeBlockTitle>{language ?? "Code"}</CodeBlockTitle>
         <CodeBlockActions>
@@ -68,7 +70,7 @@ function MarkdownCodeBlock({
 
 type PreProps = React.ComponentProps<"pre"> & { node?: unknown };
 
-function Pre({ children }: PreProps) {
+function Pre({ children, node: _node, ref: _ref, ...props }: PreProps) {
   const child = React.Children.toArray(children)[0];
   const codeProps = React.isValidElement<{
     className?: string;
@@ -79,7 +81,13 @@ function Pre({ children }: PreProps) {
   const code = textOf(codeProps?.children ?? children).replace(/\n$/, "");
   const language = languageOf(codeProps?.className);
 
-  return <MarkdownCodeBlock code={code} language={language} />;
+  return (
+    <MarkdownCodeBlock
+      code={code}
+      language={language}
+      {...(props as React.ComponentProps<"div">)}
+    />
+  );
 }
 
 type AnchorProps = React.ComponentProps<"a"> & { node?: unknown };
@@ -92,6 +100,8 @@ const components: Components = {
   pre: Pre,
   a: Anchor,
 };
+
+export { components as markdownComponents };
 
 function Markdown({
   children,
