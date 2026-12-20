@@ -208,8 +208,6 @@ export default function Transcript({
                   );
                 }
                 if (entry.kind === "usage") {
-                  const totalTokens =
-                    entry.totalPromptTokens + entry.totalCompletionTokens;
                   return (
                     <MessageScrollerItem key={entry.id} messageId={entry.id}>
                       <Message>
@@ -217,8 +215,7 @@ export default function Transcript({
                           <p className="text-xs text-muted-foreground">
                             {entry.model ? `${entry.model} · ` : ""}
                             {formatCount(entry.promptTokens)} context ·{" "}
-                            {formatCount(entry.completionTokens)} output ·{" "}
-                            {formatCount(totalTokens)} total
+                            {formatCount(entry.completionTokens)} output
                           </p>
                         </MessageContent>
                       </Message>
