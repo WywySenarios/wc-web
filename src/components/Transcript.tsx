@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { TerminalIcon } from "lucide-react";
 
 import Markdown from "@/components/Markdown";
@@ -32,6 +33,22 @@ import {
 import { isTerminal } from "@/lib/status";
 import type { Entry } from "@/lib/transcript";
 import type { RunStatus } from "@/lib/types";
+
+const SCROLL_END_THRESHOLD = 8;
+
+function isAtScrollEnd(viewport: HTMLElement): boolean {
+  return (
+    viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <=
+    SCROLL_END_THRESHOLD
+  );
+}
+
+function scrollToEnd(viewport: HTMLElement): void {
+  const end = viewport.scrollHeight - viewport.clientHeight;
+  if (Math.abs(viewport.scrollTop - end) > 0.5) {
+    viewport.scrollTop = end;
+  }
+}
 
 function formatCount(value: number): string {
   return value.toLocaleString("en-US");
@@ -134,14 +151,51 @@ export default function Transcript({
   streamError: string | null;
   subagents?: Record<string, { id: string; agent: string }>;
 }) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const followingRef = useRef(false);
+
+  const handleScroll = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (viewport) followingRef.current = isAtScrollEnd(viewport);
+  }, []);
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (viewport) followingRef.current = isAtScrollEnd(viewport);
+  }, []);
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || !followingRef.current) return;
+    scrollToEnd(viewport);
+  }, [entries, subagents]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const observer = new ResizeObserver(() => {
+      if (followingRef.current) scrollToEnd(viewport);
+    });
+    observer.observe(viewport);
+    if (contentRef.current) observer.observe(contentRef.current);
+
+    return () => observer.disconnect();
+  }, []);
+
   const waiting = entries.length === 0 && !isTerminal(status);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-2">
-      <MessageScrollerProvider autoScroll defaultScrollPosition="last-anchor">
+      <MessageScrollerProvider defaultScrollPosition="last-anchor">
         <MessageScroller className="flex-1">
-          <MessageScrollerViewport className="scroll-fade-none">
-            <MessageScrollerContent className="pe-3">
+          <MessageScrollerViewport
+            ref={viewportRef}
+            onScroll={handleScroll}
+            className="scroll-fade-none"
+          >
+            <MessageScrollerContent ref={contentRef} className="pe-3">
               {waiting && (
                 <MessageScrollerItem className="space-y-2">
                   <Skeleton className="h-4 w-3/4" />
