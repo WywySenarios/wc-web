@@ -1,6 +1,6 @@
 import { ZodError } from "zod";
 
-import { BadRequest, messageOf } from "@/lib/errors";
+import { BadRequest, HttpError } from "@/lib/errors";
 import { parseMessageBody, type MessageBody } from "@/lib/message";
 import { parseRenameBody, type RenameBody } from "@/lib/name";
 import { parsePlanUpdateBody, type PlanUpdateBody } from "@/lib/plan-schema";
@@ -17,8 +17,9 @@ export function json(body: unknown, status = 200): Response {
 }
 
 async function readJSON(request: Request): Promise<unknown> {
+  const text = await request.text();
   try {
-    return await request.json();
+    return JSON.parse(text);
   } catch {
     throw new BadRequest("request body must be valid JSON");
   }
@@ -70,8 +71,14 @@ export async function readPlanUpdate(
   }
 }
 
-/** Map a typed request error to its status; everything else is a server error. */
+/**
+ * Map typed HTTP errors to their status/code.
+ * Unknown errors become a generic 500 after being logged server-side.
+ */
 export function errorResponse(err: unknown): Response {
-  const status = err instanceof BadRequest ? 400 : 500;
-  return json({ error: messageOf(err) }, status);
+  if (err instanceof HttpError) {
+    return json({ error: err.message, code: err.code }, err.status);
+  }
+  console.error("unhandled request error", err);
+  return json({ error: "internal server error", code: "internal_error" }, 500);
 }

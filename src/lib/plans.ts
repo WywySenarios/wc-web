@@ -1,7 +1,7 @@
 import { ZodError } from "zod";
 
 import { query, transaction } from "@/lib/db";
-import { BadRequest } from "@/lib/errors";
+import { BadRequest, HttpError } from "@/lib/errors";
 import {
   isPlanType,
   MAX_PLAN_DATA_BYTES,
@@ -100,31 +100,39 @@ function requirePlanId(planId: number): void {
   }
 }
 
-export class PlanNotFoundError extends Error {
+export class PlanNotFoundError extends HttpError {
   constructor(planId: number) {
-    super(`plan not found: ${planId}`);
-    this.name = "PlanNotFoundError";
+    super(404, "plan_not_found", `plan not found: ${planId}`);
   }
 }
 
-export class PlanReadOnlyError extends Error {
+export class PlanReadOnlyError extends HttpError {
   constructor(planId: number) {
-    super(`plan ${planId} belongs to a parent session and is read-only`);
-    this.name = "PlanReadOnlyError";
+    super(
+      403,
+      "plan_read_only",
+      `plan ${planId} belongs to a parent session and is read-only`,
+    );
   }
 }
 
-export class PlanConflictError extends Error {
+export class PlanConflictError extends HttpError {
   constructor(planId: number) {
-    super(`plan ${planId} changed elsewhere; reload it and try again`);
-    this.name = "PlanConflictError";
+    super(
+      409,
+      "plan_conflict",
+      `plan ${planId} changed elsewhere; reload it and try again`,
+    );
   }
 }
 
-export class PlanNameConflictError extends Error {
+export class PlanNameConflictError extends HttpError {
   constructor(name: string) {
-    super(`a plan named ${name} already exists in this session`);
-    this.name = "PlanNameConflictError";
+    super(
+      409,
+      "plan_name_conflict",
+      `a plan named ${name} already exists in this session`,
+    );
   }
 }
 

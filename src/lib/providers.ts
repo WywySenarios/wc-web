@@ -8,6 +8,11 @@ import {
 import { parse } from "yaml";
 
 import { type CacheRead, TtlCache } from "@/lib/cache";
+import {
+  ConfigError,
+  ProviderError,
+  type ProviderFailureKind,
+} from "@/lib/errors";
 import { MAX_MODEL_LENGTH } from "@/lib/message";
 
 export interface ProviderConfig {
@@ -39,8 +44,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function invalidConfig(detail: string): Error {
-  return new Error(`invalid providers config: ${detail}`);
+function invalidConfig(detail: string): ConfigError {
+  return new ConfigError(`invalid providers config: ${detail}`);
+}
+
+function isTimeoutError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err.name === "TimeoutError" || err.name === "AbortError")
+  );
 }
 
 function normalizeBaseUrl(raw: string): string {
@@ -225,51 +237,56 @@ async function fetchProviderModels(
       },
       signal: AbortSignal.timeout(MODELS_TIMEOUT_MS),
     });
-  } catch {
-    throw new Error(`provider ${provider.name} model list failed`);
+  } catch (err) {
+    throw new ProviderError(
+      provider.name,
+      isTimeoutError(err) ? "timeout" : "network",
+      undefined,
+      { cause: err },
+    );
   }
   if (!response.ok) {
-    throw new Error(
-      `provider ${provider.name} model list failed (HTTP ${response.status})`,
-    );
+    const kind: ProviderFailureKind =
+      response.status === 401 || response.status === 403
+        ? "auth"
+        : response.status === 429
+          ? "rate_limit"
+          : "upstream";
+    throw new ProviderError(provider.name, kind, response.status);
   }
   let text: string;
   try {
     text = await response.text();
-  } catch {
-    throw new Error(`provider ${provider.name} model list failed`);
+  } catch (err) {
+    throw new ProviderError(provider.name, "network", undefined, {
+      cause: err,
+    });
   }
   if (Buffer.byteLength(text) > MAX_MODELS_BYTES) {
-    throw new Error(`provider ${provider.name} model list failed: too large`);
+    throw new ProviderError(provider.name, "invalid_response");
   }
   let payload: unknown;
   try {
     payload = JSON.parse(text);
-  } catch {
-    throw new Error(
-      `provider ${provider.name} model list failed: invalid JSON`,
-    );
+  } catch (err) {
+    throw new ProviderError(provider.name, "invalid_response", undefined, {
+      cause: err,
+    });
   }
   if (!isRecord(payload) || !Array.isArray(payload.data)) {
-    throw new Error(
-      `provider ${provider.name} model list failed: invalid response`,
-    );
+    throw new ProviderError(provider.name, "invalid_response");
   }
 
   const seen = new Set<string>();
   const models: ModelInfo[] = [];
   for (const item of payload.data) {
     if (!isRecord(item) || typeof item.id !== "string") {
-      throw new Error(
-        `provider ${provider.name} model list failed: invalid model`,
-      );
+      throw new ProviderError(provider.name, "invalid_response");
     }
     const name = item.id.trim();
     const maxNameLength = MAX_MODEL_LENGTH - provider.name.length - 1;
     if (name === "" || name.length > maxNameLength) {
-      throw new Error(
-        `provider ${provider.name} model list failed: invalid model id`,
-      );
+      throw new ProviderError(provider.name, "invalid_response");
     }
     if (seen.has(name)) continue;
     seen.add(name);

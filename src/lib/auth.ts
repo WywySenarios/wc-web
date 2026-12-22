@@ -11,6 +11,8 @@ import {
   WC_AUTH_TOKEN,
 } from "astro:env/server";
 
+import { AuthUnavailableError } from "@/lib/errors";
+
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 export const MAX_TOKEN_LENGTH = 512;
 export const STATIC_TOKEN_SIGN_IN_PATH = "/static-token/sign-in";
@@ -196,8 +198,8 @@ export function createAuthenticateRequest(deps: {
     let result: SessionLookupResult | null;
     try {
       result = await deps.getSession(headers);
-    } catch {
-      return null;
+    } catch (err) {
+      throw new AuthUnavailableError({ cause: err });
     }
     if (!result) return null;
     return {

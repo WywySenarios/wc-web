@@ -276,7 +276,7 @@ describe("createAuthenticateRequest", () => {
     ).resolves.toBeNull();
   });
 
-  it("treats session lookup errors as unauthenticated", async () => {
+  it("rejects authentication when the session lookup fails", async () => {
     const authenticate = createAuthenticateRequest({
       token: TEST_TOKEN,
       getSession: async () => {
@@ -284,6 +284,6 @@ describe("createAuthenticateRequest", () => {
       },
     });
 
-    await expect(authenticate(new Headers())).resolves.toBeNull();
+    await expect(authenticate(new Headers())).rejects.toThrow();
   });
 });

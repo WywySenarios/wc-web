@@ -29,17 +29,27 @@ export async function transaction<T>(
   fn: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   const client = await getPool().connect();
+  let releaseError: Error | undefined;
   try {
     await client.query("BEGIN");
     const result = await fn(client);
     await client.query("COMMIT");
     return result;
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => undefined);
-    // according to MDN, the finally block will still run if we throw
-    throw err;
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackErr) {
+      // Preserve the original error; record this only so the broken client is
+      // removed from the pool instead of being reused.
+      releaseError =
+        rollbackErr instanceof Error
+          ? rollbackErr
+          : new Error("rollback failed");
+      console.warn("transaction rollback failed:", releaseError.message);
+    }
+    throw err; // according to MDN, the finally block will still run if we throw
   } finally {
-    client.release();
+    client.release(releaseError);
   }
 }
 

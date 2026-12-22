@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 
 import { query, transaction } from "@/lib/db";
+import { HttpError } from "@/lib/errors";
 import type { RunFilters } from "@/lib/filters";
 import { isValidRunId } from "@/lib/session";
 import { isActive } from "@/lib/status";
@@ -149,18 +150,16 @@ export async function readStatus(id: string): Promise<RunStatus | null> {
 }
 
 /** The session does not exist. */
-export class SessionNotFoundError extends Error {
+export class SessionNotFoundError extends HttpError {
   constructor(id: string) {
-    super(`run not found: ${id}`);
-    this.name = "SessionNotFoundError";
+    super(404, "session_not_found", `run not found: ${id}`);
   }
 }
 
 /** Another turn is already queued or running, so a message cannot be appended. */
-export class SessionBusyError extends Error {
+export class SessionBusyError extends HttpError {
   constructor(id: string) {
-    super(`run ${id} already has a turn in flight`);
-    this.name = "SessionBusyError";
+    super(409, "session_busy", `run ${id} already has a turn in flight`);
   }
 }
 

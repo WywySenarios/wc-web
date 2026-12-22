@@ -1,14 +1,7 @@
 import type { APIRoute } from "astro";
 
-import { errorResponse, json, readPlanUpdate } from "@/lib/http";
-import {
-  PlanConflictError,
-  PlanNameConflictError,
-  PlanNotFoundError,
-  PlanReadOnlyError,
-  readSessionPlan,
-  updateSessionPlan,
-} from "@/lib/plans";
+import { json, readPlanUpdate } from "@/lib/http";
+import { readSessionPlan, updateSessionPlan } from "@/lib/plans";
 import { isValidRunId } from "@/lib/session";
 
 export const prerender = false;
@@ -24,14 +17,7 @@ export const GET: APIRoute = async ({ params }) => {
   const planId = parsePlanId(params.planId);
   if (!isValidRunId(id)) return json({ error: "invalid run id" }, 400);
   if (planId === null) return json({ error: "invalid plan id" }, 400);
-  try {
-    return json(await readSessionPlan(id, planId));
-  } catch (err) {
-    if (err instanceof PlanNotFoundError) {
-      return json({ error: err.message }, 404);
-    }
-    return errorResponse(err);
-  }
+  return json(await readSessionPlan(id, planId));
 };
 
 export const PATCH: APIRoute = async ({ params, request }) => {
@@ -39,22 +25,6 @@ export const PATCH: APIRoute = async ({ params, request }) => {
   const planId = parsePlanId(params.planId);
   if (!isValidRunId(id)) return json({ error: "invalid run id" }, 400);
   if (planId === null) return json({ error: "invalid plan id" }, 400);
-  try {
-    const { data, revision } = await readPlanUpdate(request);
-    return json(await updateSessionPlan(id, planId, revision, data));
-  } catch (err) {
-    if (err instanceof PlanNotFoundError) {
-      return json({ error: err.message }, 404);
-    }
-    if (err instanceof PlanReadOnlyError) {
-      return json({ error: err.message }, 403);
-    }
-    if (
-      err instanceof PlanConflictError ||
-      err instanceof PlanNameConflictError
-    ) {
-      return json({ error: err.message }, 409);
-    }
-    return errorResponse(err);
-  }
+  const { data, revision } = await readPlanUpdate(request);
+  return json(await updateSessionPlan(id, planId, revision, data));
 };

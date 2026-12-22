@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 
-import { errorResponse, json } from "@/lib/http";
+import { json } from "@/lib/http";
 import { isValidRunId } from "@/lib/session";
 import { readSubagents } from "@/lib/store";
 
@@ -11,9 +11,5 @@ export const GET: APIRoute = async ({ params }) => {
   if (!isValidRunId(id)) {
     return json({ error: "invalid run id" }, 400);
   }
-  try {
-    return json({ subagents: await readSubagents(id) });
-  } catch (err) {
-    return errorResponse(err);
-  }
+  return json({ subagents: await readSubagents(id) });
 };
